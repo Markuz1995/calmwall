@@ -53,6 +53,8 @@ pub struct WallpaperItem {
     pub file_path: String,
     #[serde(default)]
     pub thumbnail_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail_data_url: Option<String>,
     pub source: String,     // "local"
     pub category: String,   // "Imagen Viva" | "Video local"
     pub media_type: String, // "image" | "video"

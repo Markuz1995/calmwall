@@ -358,30 +358,44 @@ fn update_config(state: State<'_, SharedEngine>, new_config: AppConfig) -> Resul
 fn get_library(state: State<'_, SharedEngine>) -> Result<Vec<WallpaperItem>, String> {
     let engine = state.lock().map_err(|_| "Lock error".to_string())?;
     let mut items = engine.store.load_library();
+    let mpv_exe = MpvManager::find_mpv_executable(engine.config.mpv_path.as_deref());
 
-    if let Some(mpv_exe) = MpvManager::find_mpv_executable(engine.config.mpv_path.as_deref()) {
-        let mut changed = false;
-        for item in &mut items {
-            if item.media_type == "video" {
-                let needs_thumb = item
-                    .thumbnail_path
-                    .as_deref()
-                    .map(|p| !std::path::Path::new(p).is_file())
-                    .unwrap_or(true);
-                if needs_thumb {
-                    if let Some(t) =
-                        engine
-                            .store
-                            .generate_video_thumbnail(&mpv_exe, &item.id, &item.file_path)
-                    {
-                        item.thumbnail_path = Some(t);
-                        changed = true;
-                    }
-                }
+    let mut changed = false;
+    for item in &mut items {
+        let needs_thumb = item
+            .thumbnail_path
+            .as_deref()
+            .map(|p| !std::path::Path::new(p).is_file())
+            .unwrap_or(true);
+
+        if needs_thumb {
+            let generated = if item.media_type == "image" {
+                engine
+                    .store
+                    .generate_image_thumbnail(&item.id, &item.file_path)
+            } else if let Some(ref exe) = mpv_exe {
+                engine
+                    .store
+                    .generate_video_thumbnail(exe, &item.id, &item.file_path)
+            } else {
+                None
+            };
+            if let Some(t) = generated {
+                item.thumbnail_path = Some(t);
+                changed = true;
             }
         }
-        if changed {
-            let _ = engine.store.save_library(&items);
+    }
+
+    if changed {
+        // Save without inline base64 so library.json stays tiny
+        let _ = engine.store.save_library(&items);
+    }
+
+    // Populate inline base64 data URLs in memory for guaranteed WebView rendering
+    for item in &mut items {
+        if let Some(ref tp) = item.thumbnail_path {
+            item.thumbnail_data_url = LibraryStore::read_thumbnail_data_url(tp);
         }
     }
 

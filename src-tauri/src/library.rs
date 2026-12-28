@@ -99,6 +99,7 @@ impl LibraryStore {
             title,
             file_path: dest_path.to_string_lossy().to_string(),
             thumbnail_path: None,
+            thumbnail_data_url: None,
             source: "local".to_string(),
             category: if is_image {
                 "Imagen Viva".to_string()
@@ -181,6 +182,25 @@ impl LibraryStore {
         result
     }
 
+    pub fn generate_image_thumbnail(&self, item_id: &str, image_path: &str) -> Option<String> {
+        let final_thumb = self.thumbs_dir.join(format!("{item_id}.jpg"));
+        if final_thumb.is_file() {
+            return Some(final_thumb.to_string_lossy().to_string());
+        }
+        let img = image::open(image_path).ok()?;
+        let resized = img.thumbnail(480, 270);
+        resized.save(&final_thumb).ok()?;
+        Some(final_thumb.to_string_lossy().to_string())
+    }
+
+    pub fn read_thumbnail_data_url(thumb_path: &str) -> Option<String> {
+        let bytes = fs::read(thumb_path).ok()?;
+        if bytes.is_empty() || bytes.len() > 512_000 {
+            return None;
+        }
+        Some(format!("data:image/jpeg;base64,{}", encode_base64(&bytes)))
+    }
+
     pub fn remove_wallpaper(&self, id: &str) -> Result<(), String> {
         let mut list = self.load_library();
         if let Some(pos) = list.iter().position(|w| w.id == id) {
@@ -215,4 +235,28 @@ impl LibraryStore {
             .map(|s| (*s).clone())
             .or_else(|| all_ids.choose(&mut rng).cloned())
     }
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
