@@ -1,0 +1,28 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Secrets, API keys, local user config & downloaded media (NEVER commit)
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+secrets.*
+credentials.*
+config.json
+library.json
+playlist.m3u8
+smooth-fade.lua
+wallpapers/
+
+# OS, IDE & logs
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

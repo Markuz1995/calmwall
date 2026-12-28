@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>CalmWall</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">CW</div>
+          <div>
+            <h1>CalmWall</h1>
+            <p class="brand-sub">Rust · GPU · Ultraligero</p>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="Navegación principal">
+          <button class="nav-item active" data-tab="library" type="button">
+            <span class="nav-icon">▦</span>
+            <span>Biblioteca</span>
+          </button>
+          <button class="nav-item" data-tab="explore" type="button">
+            <span class="nav-icon">↓</span>
+            <span>Explorar y Descargar</span>
+          </button>
+          <button class="nav-item" data-tab="monitors" type="button">
+            <span class="nav-icon">▭</span>
+            <span>Monitores</span>
+          </button>
+          <button class="nav-item" data-tab="settings" type="button">
+            <span class="nav-icon">⚙</span>
+            <span>Rendimiento y Ajustes</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="engine-pill" id="engine-pill">
+            <span class="dot" id="engine-dot"></span>
+            <span id="engine-label">Comprobando motor...</span>
+          </div>
+          <div class="quick-actions">
+            <button class="btn btn-secondary" id="btn-random-now" type="button" title="Cambiar a un fondo aleatorio ahora">
+              🎲 Aleatorio
+            </button>
+            <button class="btn btn-secondary" id="btn-pause-toggle" type="button" title="Pausar o reanudar fondos">
+              ⏸ Pausar
+            </button>
+          </div>
+          <button class="btn btn-ghost btn-full" id="btn-stop-all" type="button">
+            Detener fondos
+          </button>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div id="toast-bar" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- TAB 1: BIBLIOTECA -->
+        <section class="tab-panel active" id="tab-library">
+          <header class="panel-header">
+            <div>
+              <h2>Tu Biblioteca</h2>
+              <p class="muted">Haz clic en cualquier fondo para aplicarlo al instante. Al cerrar esta ventana, el panel libera el 100% de su memoria.</p>
+            </div>
+            <div class="header-actions">
+              <div id="target-monitor-wrap" class="target-monitor hidden">
+                <label for="target-monitor-select">Aplicar en:</label>
+                <select id="target-monitor-select"></select>
+              </div>
+              <button class="btn btn-primary" id="btn-import-video" type="button">
+                + Subir video o imagen
+              </button>
+            </div>
+          </header>
+
+          <div class="quick-banner" id="daily-banner">
+            <div class="quick-banner-left">
+              <strong>Reproducción Aleatoria Fluida (Transición difuminada)</strong>
+              <span class="muted" id="daily-banner-desc">Rota automáticamente entre todos tus videos y el fondo por defecto, oscureciendo y apareciendo suavemente sin cortes.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-playlist-shuffle" type="button">
+                ▶ Aleatorio fluido
+              </button>
+              <label class="switch-row">
+                <input type="checkbox" id="quick-daily-toggle" />
+                <span>Cambiar cada día</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="library-grid" class="card-grid"></div>
+        </section>
+
+        <!-- TAB 2: EXPLORAR Y DESCARGAR -->
+        <section class="tab-panel" id="tab-explore">
+          <header class="panel-header">
+            <div>
+              <h2>Explorar y Descargar Videos e Imágenes</h2>
+              <p class="muted">Descarga videos fluidos e imágenes HD/4K por HTTPS directamente a tu PC para usarlos sin internet.</p>
+            </div>
+          </header>
+
+          <div class="explore-toolbar">
+            <div class="segmented" role="tablist" aria-label="Fuente de fondos">
+              <button class="seg-btn active" data-source="wallhaven" type="button">Wallhaven Imágenes (Sin clave)</button>
+              <button class="seg-btn" data-source="pexels_videos" type="button">Pexels Videos</button>
+              <button class="seg-btn" data-source="pexels_photos" type="button">Pexels Fotos</button>
+              <button class="seg-btn" data-source="pixabay" type="button">Pixabay Videos</button>
+            </div>
+            <form class="search-form" id="explore-search-form">
+              <input
+                type="search"
+                id="explore-query"
+                placeholder="Buscar ej: ocean, forest, rain, mountains, night..."
+                autocomplete="off"
+              />
+              <button class="btn btn-primary" type="submit">Buscar</button>
+            </form>
+          </div>
+
+          <div id="download-progress-card" class="progress-card hidden">
+            <div class="progress-row">
+              <span id="download-title">Descargando...</span>
+              <span id="download-percent">0%</span>
+            </div>
+            <progress id="download-progress-bar" max="100" value="0"></progress>
+          </div>
+
+          <div id="explore-grid" class="card-grid"></div>
+        </section>
+
+        <!-- TAB 3: MONITORES -->
+        <section class="tab-panel" id="tab-monitors">
+          <header class="panel-header">
+            <div>
+              <h2>Monitores y Reproducción Inteligente</h2>
+              <p class="muted">Controla cómo se comportan tus dos pantallas para mantener calma visual sin cargar el sistema.</p>
+            </div>
+            <button class="btn btn-secondary" id="btn-refresh-monitors" type="button">↻ Actualizar pantallas</button>
+          </header>
+
+          <div id="monitors-visual" class="monitors-visual"></div>
+
+          <div class="settings-card">
+            <h3>Comportamiento con ventanas abiertas</h3>
+            <div class="radio-group">
+              <label class="radio-option">
+                <input type="radio" name="occlusion-mode" value="pauseCoveredMonitor" />
+                <div>
+                  <strong>Pausar solo el monitor cubierto (Recomendado)</strong>
+                  <p class="muted">Si trabajas en pantalla completa en el Monitor 1, ese se pausa para ahorrar GPU y el Monitor 2 sigue reproduciendo tu fondo relajante automáticamente.</p>
+                </div>
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="occlusion-mode" value="alwaysPlay" />
+                <div>
+                  <strong>Reproducir siempre en ambos monitores</strong>
+                  <p class="muted">Nunca se pausa aunque tengas programas abiertos encima.</p>
+                </div>
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="occlusion-mode" value="pauseAllOnFullscreen" />
+                <div>
+                  <strong>Modo ahorro máximo (pausar todos al maximizar)</strong>
+                  <p class="muted">Pausa todas las pantallas si alguna tiene una app maximizada.</p>
+                </div>
+              </label>
+            </div>
+
+            <div class="divider"></div>
+
+            <label class="setting-row">
+              <div>
+                <strong>Mismo fondo en todos los monitores</strong>
+                <p class="muted">Desactívalo para asignar un video diferente a cada monitor desde la Biblioteca.</p>
+              </div>
+              <input type="checkbox" id="same-all-monitors" />
+            </label>
+          </div>
+        </section>
+
+        <!-- TAB 4: RENDIMIENTO Y AJUSTES -->
+        <section class="tab-panel" id="tab-settings">
+          <header class="panel-header">
+            <div>
+              <h2>Rendimiento y Ajustes</h2>
+              <p class="muted">Optimizado para mínimo consumo de CPU, GPU y RAM.</p>
+            </div>
+          </header>
+
+          <div class="settings-card">
+            <h3>Ahorro de recursos (GPU / CPU)</h3>
+            <div class="setting-row">
+              <div>
+                <strong>Transición difuminada a oscuro (Fade-in / Fade-out)</strong>
+                <p class="muted">Oscurece y difumina suavemente al terminar cada video (tanto en playlist aleatoria como al reiniciar un solo video desde cero).</p>
+              </div>
+              <input type="checkbox" id="smooth-fade-toggle" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Límite de FPS (Modo Eco)</strong>
+                <p class="muted">30 FPS ofrece animaciones suaves y calmadas con la mitad de carga en GPU.</p>
+              </div>
+              <select id="eco-fps-select">
+                <option value="30">30 FPS (Eco · Recomendado)</option>
+                <option value="60">60 FPS (Fluido)</option>
+                <option value="0">Nativo del video</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Velocidad de reproducción (<span id="speed-value">1.0x</span>)</strong>
+                <p class="muted">Bajar a 0.7x hace los paisajes aún más relajantes.</p>
+              </div>
+              <input type="range" id="speed-range" min="0.5" max="1.5" step="0.1" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Silenciar audio de los fondos</strong>
+                <p class="muted">Recomendado para mantener el escritorio tranquilo y consumir menos recursos.</p>
+              </div>
+              <input type="checkbox" id="mute-toggle" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Volumen (<span id="volume-value">0%</span>)</strong>
+                <p class="muted">Solo aplica si desactivas el silencio.</p>
+              </div>
+              <input type="range" id="volume-range" min="0" max="100" step="5" value="0" />
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Sistema y Aleatorio Diario</h3>
+            <label class="setting-row">
+              <div>
+                <strong>Cambio aleatorio automático cada día</strong>
+                <p class="muted" id="last-random-label">Elige un nuevo fondo de tu biblioteca automáticamente al iniciar cada día.</p>
+              </div>
+              <input type="checkbox" id="settings-daily-toggle" />
+            </label>
+
+            <label class="setting-row">
+              <div>
+                <strong>Iniciar CalmWall con Windows (en segundo plano)</strong>
+                <p class="muted">Arranca directo en la bandeja del sistema sin abrir esta ventana (~5 MB RAM).</p>
+              </div>
+              <input type="checkbox" id="autostart-toggle" />
+            </label>
+          </div>
+
+          <div class="settings-card">
+            <h3>Fuentes adicionales (Opcional · API keys gratuitas)</h3>
+            <p class="muted" style="margin-bottom: 12px;">
+              <strong>Wallhaven</strong> funciona sin clave. Tu clave gratuita de <strong>Pexels</strong> habilita tanto <em>Pexels Videos</em> como <em>Pexels Fotos</em>. Tus claves se guardan solo localmente en tu PC.
+            </p>
+            <div class="field-stack">
+              <label for="pexels-key">Pexels API Key (pexels.com/api)</label>
+              <input type="password" id="pexels-key" placeholder="Pega tu API key gratuita de Pexels..." />
+            </div>
+            <div class="field-stack">
+              <label for="pixabay-key">Pixabay API Key (pixabay.com/api/docs)</label>
+              <input type="password" id="pixabay-key" placeholder="Pega tu API key gratuita de Pixabay..." />
+            </div>
+            <div style="margin-top: 14px;">
+              <button class="btn btn-primary" id="btn-save-keys" type="button">Guardar ajustes</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
