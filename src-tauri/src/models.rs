@@ -80,7 +80,7 @@ pub struct AppConfig {
     pub smooth_fade: bool,
     #[serde(default)]
     pub last_random_date: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub autostart: bool,
     #[serde(default)]
     pub pexels_api_key: String,
@@ -116,7 +116,7 @@ impl Default for AppConfig {
             playlist_shuffle: false,
             smooth_fade: true,
             last_random_date: None,
-            autostart: false,
+            autostart: true,
             pexels_api_key: String::new(),
             pixabay_api_key: String::new(),
             mpv_path: None,

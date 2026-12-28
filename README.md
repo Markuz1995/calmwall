@@ -17,8 +17,8 @@ Descarga el instalador más reciente desde la sección de **[Releases](https://g
 
 | Instalador | Formato | Recomendado para |
 | :--- | :--- | :--- |
-| **CalmWall_1.0.0_x64_en-US.msi** | Instalador nativo Windows (`.msi`) | Instalación estándar en Windows 10/11 |
-| **CalmWall_1.0.0_x64-setup.exe** | Instalador rápido NSIS (`.exe`) | Instalación rápida por usuario |
+| **CalmWall_1.0.1_x64_en-US.msi** | Instalador nativo Windows (`.msi`) | Instalación estándar en Windows 10/11 |
+| **CalmWall_1.0.1_x64-setup.exe** | Instalador rápido NSIS (`.exe`) | Instalación rápida por usuario |
 
 ---
 

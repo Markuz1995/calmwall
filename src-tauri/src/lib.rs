@@ -573,6 +573,13 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            // Sync Windows autostart registry entry with current installed exe path
+            if let Ok(eng) = engine_setup.lock() {
+                if eng.config.autostart {
+                    let _ = autostart::set_autostart(true);
+                }
+            }
+
             // Restore saved wallpaper(s) or daily random on boot
             if let Ok(mut eng) = engine_setup.lock() {
                 eng.restore_saved_wallpapers();
