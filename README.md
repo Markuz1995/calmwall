@@ -17,8 +17,8 @@ Descarga el instalador más reciente desde **[Releases](https://github.com/Marku
 
 | Archivo | Formato | Descripción |
 | :--- | :--- | :--- |
-| **CalmWall_1.1.0_x64_en-US.msi** | Instalador Windows (`.msi`) | Instalación estándar — **no requiere programas externos** |
-| **CalmWall_1.1.0_x64-setup.exe** | Instalador rápido NSIS (`.exe`) | Instalación rápida por usuario |
+| **CalmWall_1.1.1_x64-setup.exe** | Instalador Windows NSIS (`.exe`) | **Recomendado** — muestra el ícono propio de CalmWall y asistente personalizado |
+| **CalmWall_1.1.1_x64_en-US.msi** | Instalador Windows (`.msi`) | Instalación empresarial/estándar con asistente personalizado |
 | **checksums.sha256** | Hashes SHA-256 | Verificación de integridad de cada instalador |
 
 ---
