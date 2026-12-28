@@ -168,6 +168,7 @@ struct MonitorSurface {
     has_image: u32,
     img_aspect: f32,
     paused: bool,
+    needs_static_draw: bool,
 }
 
 struct WgpuState {
@@ -219,25 +220,30 @@ fn init_wgpu_for_hwnd(first_hwnd: isize) -> Option<(WgpuState, wgpu::Surface<'st
     ];
 
     let mut chosen = None;
-    for backend in backend_order {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: backend,
-            ..Default::default()
-        });
-        let Some(surface) = create_surface_for_hwnd(&instance, first_hwnd) else {
-            continue;
-        };
-        let adapter = rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        }));
-        if let Some(adapter) = adapter {
-            let caps = surface.get_capabilities(&adapter);
-            if !caps.formats.is_empty() {
-                chosen = Some((instance, surface, adapter, caps));
-                break;
+    for force_fallback in [false, true] {
+        for backend in backend_order {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: backend,
+                ..Default::default()
+            });
+            let Some(surface) = create_surface_for_hwnd(&instance, first_hwnd) else {
+                continue;
+            };
+            let adapter = rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::LowPower,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: force_fallback,
+            }));
+            if let Some(adapter) = adapter {
+                let caps = surface.get_capabilities(&adapter);
+                if !caps.formats.is_empty() {
+                    chosen = Some((instance, surface, adapter, caps));
+                    break;
+                }
             }
+        }
+        if chosen.is_some() {
+            break;
         }
     }
 
@@ -506,6 +512,7 @@ fn configure_monitor(
             existing.has_image = has_image;
             existing.img_aspect = img_aspect;
             existing.paused = false;
+            existing.needs_static_draw = true;
             return;
         }
     }
@@ -573,6 +580,7 @@ fn configure_monitor(
             has_image,
             img_aspect,
             paused: false,
+            needs_static_draw: true,
         },
     );
 }
@@ -656,7 +664,9 @@ fn run_render_loop(rx: mpsc::Receiver<EngineMsg>) {
             continue;
         };
 
-        let any_active = state.monitors.values().any(|m| !m.paused);
+        let any_active = state.monitors.values().any(|m| {
+            !m.paused && (!(m.has_image == 1 && m.overlay_id == 0) || m.needs_static_draw)
+        });
         if !any_active {
             thread::sleep(Duration::from_millis(120));
             continue;
@@ -667,6 +677,10 @@ fn run_render_loop(rx: mpsc::Receiver<EngineMsg>) {
 
         for mon in state.monitors.values_mut() {
             if mon.paused {
+                continue;
+            }
+            let is_static_only = mon.has_image == 1 && mon.overlay_id == 0;
+            if is_static_only && !mon.needs_static_draw {
                 continue;
             }
 
@@ -724,6 +738,7 @@ fn run_render_loop(rx: mpsc::Receiver<EngineMsg>) {
 
             state.queue.submit(Some(encoder.finish()));
             frame.present();
+            mon.needs_static_draw = false;
         }
 
         let target_fps = if state.fps_cap == 0 { 60 } else { state.fps_cap };

@@ -14,36 +14,40 @@
           <div class="brand-badge" aria-hidden="true">CW</div>
           <div>
             <h1>CalmWall</h1>
-            <p class="brand-sub">Rust · wgpu · 100% Infinito</p>
+            <p class="brand-sub">Fondos relajantes</p>
           </div>
         </div>
 
         <nav class="nav" aria-label="Navegación principal">
-          <button class="nav-item active" data-tab="scenes" type="button">
-            <span class="nav-icon">✦</span>
-            <span>Escenas Infinitas</span>
-          </button>
-          <button class="nav-item" data-tab="local" type="button">
+          <button class="nav-item active" data-tab="local" type="button">
             <span class="nav-icon">▦</span>
-            <span>Imagen Viva y Locales</span>
+            <span>Mis Fondos</span>
+          </button>
+          <button class="nav-item" data-tab="discover" type="button">
+            <span class="nav-icon">↓</span>
+            <span>Conseguir Fondos</span>
+          </button>
+          <button class="nav-item" data-tab="scenes" type="button">
+            <span class="nav-icon">✦</span>
+            <span>Escenas Incluidas</span>
           </button>
           <button class="nav-item" data-tab="monitors" type="button">
             <span class="nav-icon">▭</span>
-            <span>Monitores</span>
+            <span>Pantallas</span>
           </button>
           <button class="nav-item" data-tab="settings" type="button">
             <span class="nav-icon">⚙</span>
-            <span>Rendimiento y Ajustes</span>
+            <span>Ajustes</span>
           </button>
         </nav>
 
         <div class="sidebar-footer">
           <div class="engine-pill" id="engine-pill">
             <span class="dot" id="engine-dot"></span>
-            <span id="engine-label">Iniciando motor GPU...</span>
+            <span id="engine-label">Preparando...</span>
           </div>
           <div class="quick-actions">
-            <button class="btn btn-secondary" id="btn-random-now" type="button" title="Cambiar a una escena aleatoria ahora">
+            <button class="btn btn-secondary" id="btn-random-now" type="button" title="Cambiar a un fondo aleatorio ahora">
               🎲 Aleatorio
             </button>
             <button class="btn btn-secondary" id="btn-pause-toggle" type="button" title="Pausar o reanudar fondos">
@@ -59,25 +63,28 @@
       <main class="content">
         <div id="toast-bar" class="toast hidden" role="status" aria-live="polite"></div>
 
-        <!-- TAB 1: ESCENAS INFINITAS (SHADERS GPU) -->
-        <section class="tab-panel active" id="tab-scenes">
+        <!-- TAB 1: MIS FONDOS -->
+        <section class="tab-panel active" id="tab-local">
           <header class="panel-header">
             <div>
-              <h2>Escenas Infinitas (Shaders GPU)</h2>
-              <p class="muted">Renderizadas 100% en tiempo real en tu GPU: flujo continuo infinito, sin cortes, sin descargas y sin API keys.</p>
+              <h2>Mis Fondos</h2>
+              <p class="muted">Agrega tus fotos o videos favoritos. A cualquier foto puedes añadirle lluvia suave, luciérnagas, niebla o estrellas.</p>
             </div>
             <div class="header-actions">
               <div id="target-monitor-wrap" class="target-monitor hidden">
                 <label for="target-monitor-select">Aplicar en:</label>
                 <select id="target-monitor-select"></select>
               </div>
+              <button class="btn btn-primary" id="btn-import-media" type="button">
+                + Agregar foto o video
+              </button>
             </div>
           </header>
 
           <div class="quick-banner">
             <div class="quick-banner-left">
-              <strong>Rotación Aleatoria Diaria</strong>
-              <span class="muted" id="daily-banner-desc">Cambia automáticamente a una nueva escena relajante cada día.</span>
+              <strong>Cambio automático cada día</strong>
+              <span class="muted" id="daily-banner-desc">Rota automáticamente entre tus fondos y escenas incluidas cada día.</span>
             </div>
             <label class="switch-row">
               <input type="checkbox" id="quick-daily-toggle" />
@@ -85,32 +92,52 @@
             </label>
           </div>
 
-          <div id="scenes-grid" class="card-grid"></div>
+          <div id="library-grid" class="card-grid"></div>
         </section>
 
-        <!-- TAB 2: IMAGEN VIVA Y LOCALES -->
-        <section class="tab-panel" id="tab-local">
+        <!-- TAB 2: CONSEGUIR FONDOS -->
+        <section class="tab-panel" id="tab-discover">
           <header class="panel-header">
             <div>
-              <h2>Imagen Viva y Archivos Locales</h2>
-              <p class="muted">Sube cualquier imagen 4K y agrégale capas animadas infinitas en GPU (lluvia, luciérnagas, niebla o estrellas), o importa tu propio video local.</p>
+              <h2>Conseguir Fondos Gratis</h2>
+              <p class="muted">Abre cualquiera de estas páginas gratuitas, descarga el video o imagen que te guste y agrégalo aquí con un clic.</p>
             </div>
             <div class="header-actions">
-              <button class="btn btn-primary" id="btn-import-media" type="button">
-                + Subir imagen o video
+              <button class="btn btn-primary" id="btn-import-from-discover" type="button">
+                + Agregar archivo descargado
               </button>
             </div>
           </header>
 
-          <div id="library-grid" class="card-grid"></div>
+          <div class="settings-card">
+            <h3>Videos animados en bucle (Live Wallpapers · MP4)</h3>
+            <div class="card-grid" id="video-sites-grid"></div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Imágenes HD / 4K (ideales para añadir lluvia, luciérnagas o niebla)</h3>
+            <div class="card-grid" id="image-sites-grid"></div>
+          </div>
         </section>
 
-        <!-- TAB 3: MONITORES -->
+        <!-- TAB 3: ESCENAS INCLUIDAS -->
+        <section class="tab-panel" id="tab-scenes">
+          <header class="panel-header">
+            <div>
+              <h2>Escenas Incluidas</h2>
+              <p class="muted">Fondos relajantes listos para usar al instante en cualquier pantalla.</p>
+            </div>
+          </header>
+
+          <div id="scenes-grid" class="card-grid"></div>
+        </section>
+
+        <!-- TAB 4: PANTALLAS -->
         <section class="tab-panel" id="tab-monitors">
           <header class="panel-header">
             <div>
-              <h2>Monitores y Reproducción Inteligente</h2>
-              <p class="muted">Si trabajas en pantalla completa en un monitor, el otro sigue reproduciendo tu fondo relajante automáticamente.</p>
+              <h2>Pantallas</h2>
+              <p class="muted">Controla cómo se comportan tus monitores cuando tienes programas abiertos.</p>
             </div>
             <button class="btn btn-secondary" id="btn-refresh-monitors" type="button">↻ Actualizar pantallas</button>
           </header>
@@ -118,27 +145,27 @@
           <div id="monitors-visual" class="monitors-visual"></div>
 
           <div class="settings-card">
-            <h3>Comportamiento con ventanas abiertas</h3>
+            <h3>Cuando abres programas en pantalla completa</h3>
             <div class="radio-group">
               <label class="radio-option">
                 <input type="radio" name="occlusion-mode" value="pauseCoveredMonitor" />
                 <div>
-                  <strong>Pausar solo el monitor cubierto (Recomendado)</strong>
-                  <p class="muted">Ahorra 100% de GPU en el monitor donde tienes una app maximizada, mientras el otro monitor sigue fluido y calmado.</p>
+                  <strong>Pausar solo la pantalla ocupada (Recomendado)</strong>
+                  <p class="muted">Si trabajas en una pantalla, esa se pausa para ahorrar energía y tu otra pantalla sigue mostrando el fondo normalmente.</p>
                 </div>
               </label>
               <label class="radio-option">
                 <input type="radio" name="occlusion-mode" value="alwaysPlay" />
                 <div>
-                  <strong>Reproducir siempre en ambos monitores</strong>
-                  <p class="muted">Nunca se pausa aunque tengas programas abiertos encima.</p>
+                  <strong>Mantener siempre activo en todas las pantallas</strong>
+                  <p class="muted">Nunca se pausa aunque tengas ventanas maximizadas.</p>
                 </div>
               </label>
               <label class="radio-option">
                 <input type="radio" name="occlusion-mode" value="pauseAllOnFullscreen" />
                 <div>
-                  <strong>Modo ahorro máximo (pausar todos al maximizar)</strong>
-                  <p class="muted">Pausa todas las pantallas si alguna tiene una app maximizada.</p>
+                  <strong>Ahorro máximo (pausar todo al maximizar una app)</strong>
+                  <p class="muted">Pausa todas las pantallas mientras usas un programa maximizado.</p>
                 </div>
               </label>
             </div>
@@ -147,59 +174,59 @@
 
             <label class="setting-row">
               <div>
-                <strong>Mismo fondo en todos los monitores</strong>
-                <p class="muted">Desactívalo para elegir una escena distinta para cada monitor.</p>
+                <strong>Mismo fondo en todas las pantallas</strong>
+                <p class="muted">Desactívalo para poner un fondo diferente en cada monitor.</p>
               </div>
               <input type="checkbox" id="same-all-monitors" />
             </label>
           </div>
         </section>
 
-        <!-- TAB 4: RENDIMIENTO Y AJUSTES -->
+        <!-- TAB 5: AJUSTES -->
         <section class="tab-panel" id="tab-settings">
           <header class="panel-header">
             <div>
-              <h2>Rendimiento y Ajustes</h2>
-              <p class="muted">100% offline, sin telemetría, y con 0 MB de WebView al cerrar esta ventana.</p>
+              <h2>Ajustes</h2>
+              <p class="muted">Personaliza la fluidez, velocidad e inicio automático de CalmWall.</p>
             </div>
           </header>
 
           <div class="settings-card">
-            <h3>Ahorro de recursos (GPU / CPU)</h3>
+            <h3>Fluidez y ahorro de energía</h3>
             <div class="setting-row">
               <div>
-                <strong>Límite de FPS (Modo Eco)</strong>
-                <p class="muted">30 FPS ofrece movimiento suave y calmado con la mitad de carga en GPU.</p>
+                <strong>Modo de fluidez</strong>
+                <p class="muted">El modo Ahorro mantiene el equipo fresco y silencioso (ideal también para equipos sin tarjeta gráfica dedicada).</p>
               </div>
               <select id="eco-fps-select">
-                <option value="30">30 FPS (Eco · Recomendado)</option>
-                <option value="60">60 FPS (Ultra fluido)</option>
+                <option value="30">Ahorro · 30 FPS (Recomendado)</option>
+                <option value="60">Máxima fluidez · 60 FPS</option>
               </select>
             </div>
 
             <div class="setting-row">
               <div>
-                <strong>Velocidad de animación (<span id="speed-value">1.0x</span>)</strong>
-                <p class="muted">Bajar a 0.6x hace las auroras, olas y niebla aún más relajantes.</p>
+                <strong>Velocidad de movimiento (<span id="speed-value">1.0x</span>)</strong>
+                <p class="muted">Bajar la velocidad hace los fondos aún más tranquilos.</p>
               </div>
               <input type="range" id="speed-range" min="0.4" max="1.6" step="0.1" value="1.0" />
             </div>
           </div>
 
           <div class="settings-card">
-            <h3>Sistema y Aleatorio Diario</h3>
+            <h3>Sistema</h3>
             <label class="setting-row">
               <div>
-                <strong>Cambio aleatorio automático cada día</strong>
-                <p class="muted">Elige automáticamente una nueva escena infinita al iniciar cada día.</p>
+                <strong>Cambiar fondo automáticamente cada día</strong>
+                <p class="muted">Elige un fondo distinto de tu colección cada nuevo día.</p>
               </div>
               <input type="checkbox" id="settings-daily-toggle" />
             </label>
 
             <label class="setting-row">
               <div>
-                <strong>Iniciar CalmWall con Windows (en segundo plano)</strong>
-                <p class="muted">Arranca directo en la bandeja del sistema sin abrir esta ventana (~5 MB RAM).</p>
+                <strong>Iniciar CalmWall al encender Windows</strong>
+                <p class="muted">Se abre silenciosamente junto al reloj sin molestar.</p>
               </div>
               <input type="checkbox" id="autostart-toggle" />
             </label>

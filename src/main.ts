@@ -58,6 +58,69 @@ interface AppConfig {
   mpvPath: string | null;
 }
 
+interface ResourceSite {
+  name: string;
+  tag: string;
+  desc: string;
+  url: string;
+  gradient: string;
+}
+
+const VIDEO_SITES: ResourceSite[] = [
+  {
+    name: "MotionBgs",
+    tag: "Videos MP4",
+    desc: "Miles de fondos animados de paisajes, espacio, lluvia, anime y 3D en bucle.",
+    url: "https://motionbgs.com/",
+    gradient: "linear-gradient(135deg, #13213c, #1d5b79)",
+  },
+  {
+    name: "MoeWalls",
+    tag: "Videos MP4",
+    desc: "Gran colección gratuita de fondos en movimiento de alta definición.",
+    url: "https://moewalls.com/",
+    gradient: "linear-gradient(135deg, #251942, #5b3a8a)",
+  },
+  {
+    name: "MyLiveWallpapers",
+    tag: "Videos MP4",
+    desc: "Fondos dinámicos organizados por categorías: naturaleza, fantasía, ciudades y más.",
+    url: "https://mylivewallpapers.com/",
+    gradient: "linear-gradient(135deg, #102a36, #216869)",
+  },
+  {
+    name: "Pexels Videos",
+    tag: "Videos HD/4K",
+    desc: "Videos gratuitos de naturaleza, océanos, bosques y loops sin derechos de autor.",
+    url: "https://www.pexels.com/search/videos/seamless%20loop/",
+    gradient: "linear-gradient(135deg, #0b2e26, #0f766e)",
+  },
+  {
+    name: "Pixabay Videos",
+    tag: "Animaciones",
+    desc: "Animaciones, paisajes relajantes y fondos abstractos 100% gratuitos.",
+    url: "https://pixabay.com/videos/search/loop/",
+    gradient: "linear-gradient(135deg, #142b1c, #2f7d4d)",
+  },
+];
+
+const IMAGE_SITES: ResourceSite[] = [
+  {
+    name: "Wallhaven",
+    tag: "Imágenes 4K",
+    desc: "La mayor galería de fondos 4K: paisajes, minimalismo, ciencia ficción y arte.",
+    url: "https://wallhaven.cc/toplist",
+    gradient: "linear-gradient(135deg, #1d263b, #415a77)",
+  },
+  {
+    name: "Unsplash Wallpapers",
+    tag: "Fotografía 4K",
+    desc: "Fotografías artísticas y paisajes relajantes gratuitos en altísima resolución.",
+    url: "https://unsplash.com/t/wallpapers",
+    gradient: "linear-gradient(135deg, #232526, #414345)",
+  },
+];
+
 let config: AppConfig;
 let status: EngineStatus;
 let scenes: ShaderSceneInfo[] = [];
@@ -92,7 +155,7 @@ function escapeHtml(text: string): string {
 function getWallpaperLabel(id: string | null): string {
   if (!id) return "Ninguno";
   const s = scenes.find((x) => x.id === id);
-  if (s) return `${s.title} (GPU Infinito)`;
+  if (s) return s.title;
   const w = library.find((x) => x.id === id);
   if (w) return w.title;
   return id;
@@ -107,8 +170,8 @@ async function refreshAll() {
       invoke<WallpaperItem[]>("get_library"),
     ]);
     renderSidebarStatus();
-    renderScenes();
     renderLibrary();
+    renderScenes();
     renderMonitors();
     renderSettings();
   } catch (err) {
@@ -123,11 +186,11 @@ function renderSidebarStatus() {
 
   if (status.globalPaused) {
     dot.className = "dot warn";
-    label.textContent = "Pausado manualmente";
+    label.textContent = "En pausa";
   } else {
     const playingCount = status.monitors.filter((m) => m.isPlaying).length;
     dot.className = "dot ok";
-    label.textContent = `GPU · ${playingCount}/${status.monitors.length} pantallas activas`;
+    label.textContent = `${playingCount} de ${status.monitors.length} pantallas activas`;
   }
 
   pauseBtn.textContent = status.globalPaused ? "▶ Reanudar" : "⏸ Pausar";
@@ -141,34 +204,50 @@ function getSelectedMonitorTarget(): number | null {
   return null;
 }
 
+function renderDiscoverSites() {
+  const renderList = (containerId: string, sites: ResourceSite[]) => {
+    const el = document.getElementById(containerId)!;
+    el.innerHTML = sites
+      .map(
+        (site) => `
+        <article class="wall-card">
+          <div class="thumb-box" data-open-url="${escapeHtml(site.url)}" style="background:${escapeHtml(site.gradient)};display:grid;place-items:center;">
+            <strong style="font-size:18px;letter-spacing:-0.01em;">${escapeHtml(site.name)}</strong>
+            <div class="badge-row">
+              <span class="badge">${escapeHtml(site.tag)}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-meta">${escapeHtml(site.desc)}</div>
+            <div class="card-actions">
+              <button class="btn btn-secondary" data-open-url="${escapeHtml(site.url)}" type="button">
+                Abrir página ↗
+              </button>
+            </div>
+          </div>
+        </article>
+      `
+      )
+      .join("");
+
+    el.querySelectorAll<HTMLElement>("[data-open-url]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const url = btn.dataset.openUrl!;
+        try {
+          await invoke("open_resource_site", { url });
+        } catch (err) {
+          showToast(`No se pudo abrir la página: ${err}`, true);
+        }
+      });
+    });
+  };
+
+  renderList("video-sites-grid", VIDEO_SITES);
+  renderList("image-sites-grid", IMAGE_SITES);
+}
+
 function renderScenes() {
   const grid = document.getElementById("scenes-grid")!;
-  const targetWrap = document.getElementById("target-monitor-wrap")!;
-  const targetSelect = document.getElementById("target-monitor-select") as HTMLSelectElement;
-
-  const quickDaily = document.getElementById("quick-daily-toggle") as HTMLInputElement;
-  quickDaily.checked = config.dailyRandom;
-  const desc = document.getElementById("daily-banner-desc")!;
-  desc.textContent = config.lastRandomDate
-    ? `Último cambio automático: ${config.lastRandomDate}. Flujo 100% continuo sin cortes.`
-    : "Cambia automáticamente a una nueva escena relajante cada día.";
-
-  if (!config.sameOnAllMonitors && status.monitors.length > 1) {
-    targetWrap.classList.remove("hidden");
-    const prev = targetSelect.value;
-    targetSelect.innerHTML =
-      `<option value="all">Todos los monitores</option>` +
-      status.monitors
-        .map(
-          (m) =>
-            `<option value="${m.info.index}">Monitor ${m.info.index + 1} (${m.info.width}×${m.info.height})</option>`
-        )
-        .join("");
-    if (prev) targetSelect.value = prev;
-  } else {
-    targetWrap.classList.add("hidden");
-  }
-
   const activeIds = new Set(status.monitors.map((m) => m.wallpaperId).filter(Boolean));
 
   grid.innerHTML = scenes
@@ -178,7 +257,7 @@ function renderScenes() {
         <article class="wall-card ${isActive ? "active-wall" : ""}">
           <div class="thumb-box" data-apply-scene="${escapeHtml(scene.id)}" style="background:${escapeHtml(scene.gradientCss)};">
             <div class="badge-row">
-              <span class="badge">∞ GPU</span>
+              <span class="badge">Incluida</span>
               ${isActive ? `<span class="badge active">Activo</span>` : ""}
             </div>
           </div>
@@ -187,7 +266,7 @@ function renderScenes() {
             <div class="card-meta">${escapeHtml(scene.subtitle)}</div>
             <div class="card-actions">
               <button class="btn ${isActive ? "btn-secondary" : "btn-primary"}" data-apply-scene="${escapeHtml(scene.id)}" type="button">
-                ${isActive ? "Aplicado" : "Aplicar escena"}
+                ${isActive ? "Aplicado" : "Aplicar"}
               </button>
             </div>
           </div>
@@ -208,9 +287,9 @@ function renderScenes() {
         renderScenes();
         renderLibrary();
         renderMonitors();
-        showToast("Escena infinita aplicada en GPU.");
+        showToast("Fondo aplicado.");
       } catch (err) {
-        showToast(`Error aplicando escena: ${err}`, true);
+        showToast(`Error aplicando fondo: ${err}`, true);
       }
     });
   });
@@ -218,16 +297,47 @@ function renderScenes() {
 
 function renderLibrary() {
   const grid = document.getElementById("library-grid")!;
+  const targetWrap = document.getElementById("target-monitor-wrap")!;
+  const targetSelect = document.getElementById("target-monitor-select") as HTMLSelectElement;
+
+  const quickDaily = document.getElementById("quick-daily-toggle") as HTMLInputElement;
+  quickDaily.checked = config.dailyRandom;
+  const desc = document.getElementById("daily-banner-desc")!;
+  desc.textContent = config.lastRandomDate
+    ? `Último cambio automático: ${config.lastRandomDate}.`
+    : "Rota automáticamente entre tus fondos y escenas incluidas cada día.";
+
+  if (!config.sameOnAllMonitors && status.monitors.length > 1) {
+    targetWrap.classList.remove("hidden");
+    const prev = targetSelect.value;
+    targetSelect.innerHTML =
+      `<option value="all">Todas las pantallas</option>` +
+      status.monitors
+        .map(
+          (m) =>
+            `<option value="${m.info.index}">Pantalla ${m.info.index + 1} (${m.info.width}×${m.info.height})</option>`
+        )
+        .join("");
+    if (prev) targetSelect.value = prev;
+  } else {
+    targetWrap.classList.add("hidden");
+  }
 
   if (library.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
-        <h3>Sin imágenes o videos locales todavía</h3>
-        <p class="muted">Sube cualquier imagen (.jpg, .png, .webp) para convertirla en una <strong>Imagen Viva</strong> con lluvia, luciérnagas, niebla o estrellas infinitas en GPU.</p>
-        <button class="btn btn-primary" id="empty-import" type="button" style="margin-top:8px;">+ Subir imagen o video</button>
+        <h3>Todavía no has agregado fotos o videos</h3>
+        <p class="muted">Puedes descargar fondos gratis desde <strong>Conseguir Fondos</strong> o subir cualquier foto/video que ya tengas en tu PC.</p>
+        <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center;">
+          <button class="btn btn-primary" id="empty-go-discover" type="button">Conseguir fondos gratis</button>
+          <button class="btn btn-secondary" id="empty-import" type="button">+ Agregar foto o video</button>
+          <button class="btn btn-ghost" id="empty-go-scenes" type="button">Ver escenas incluidas</button>
+        </div>
       </div>
     `;
+    document.getElementById("empty-go-discover")?.addEventListener("click", () => switchTab("discover"));
     document.getElementById("empty-import")?.addEventListener("click", handleImportLocal);
+    document.getElementById("empty-go-scenes")?.addEventListener("click", () => switchTab("scenes"));
     return;
   }
 
@@ -243,12 +353,12 @@ function renderLibrary() {
 
       const overlayControl = isImg
         ? `
-          <select class="overlay-select" data-overlay-id="${escapeHtml(item.id)}" aria-label="Efecto GPU">
-            <option value="2" ${item.overlayId === 2 ? "selected" : ""}>✨ Luciérnagas (GPU)</option>
-            <option value="1" ${item.overlayId === 1 ? "selected" : ""}>🌧 Lluvia suave (GPU)</option>
-            <option value="3" ${item.overlayId === 3 ? "selected" : ""}>🌫 Niebla lenta (GPU)</option>
-            <option value="4" ${item.overlayId === 4 ? "selected" : ""}>✦ Estrellas (GPU)</option>
-            <option value="0" ${item.overlayId === 0 ? "selected" : ""}>Imagen limpia (Sin efecto)</option>
+          <select class="overlay-select" data-overlay-id="${escapeHtml(item.id)}" aria-label="Efecto animado">
+            <option value="2" ${item.overlayId === 2 ? "selected" : ""}>✨ Con luciérnagas</option>
+            <option value="1" ${item.overlayId === 1 ? "selected" : ""}>🌧 Con lluvia suave</option>
+            <option value="3" ${item.overlayId === 3 ? "selected" : ""}>🌫 Con niebla lenta</option>
+            <option value="4" ${item.overlayId === 4 ? "selected" : ""}>✦ Con estrellas</option>
+            <option value="0" ${item.overlayId === 0 ? "selected" : ""}>Imagen fija (sin efecto)</option>
           </select>
         `
         : "";
@@ -258,7 +368,7 @@ function renderLibrary() {
           <div class="thumb-box" data-apply="${escapeHtml(item.id)}">
             ${thumbMarkup}
             <div class="badge-row">
-              <span class="badge">${escapeHtml(item.category)}</span>
+              <span class="badge">${isImg ? "Foto" : "Video"}</span>
               ${isActive ? `<span class="badge active">Activo</span>` : ""}
             </div>
           </div>
@@ -292,7 +402,7 @@ function renderLibrary() {
         renderScenes();
         renderLibrary();
         renderMonitors();
-        showToast("Fondo aplicado correctamente.");
+        showToast("Fondo aplicado.");
       } catch (err) {
         showToast(`No se pudo aplicar: ${err}`, true);
       }
@@ -306,7 +416,7 @@ function renderLibrary() {
       try {
         status = await invoke<EngineStatus>("set_image_overlay", { id, overlayId });
         library = await invoke<WallpaperItem[]>("get_library");
-        showToast("Efecto GPU actualizado.");
+        showToast("Efecto actualizado.");
       } catch (err) {
         showToast(`Error cambiando efecto: ${err}`, true);
       }
@@ -333,20 +443,20 @@ function renderMonitors() {
     .map((m) => {
       const chipClass = m.isPlaying ? "playing" : m.isCovered ? "covered" : "";
       const chipText = m.isPlaying
-        ? "● Reproduciendo (GPU)"
+        ? "● Activo"
         : m.isCovered
-          ? "⏸ Pausado (ventana encima)"
+          ? "⏸ En pausa (ventana abierta)"
           : "Detenido";
 
       return `
         <div class="monitor-box ${m.isPlaying ? "playing" : ""}">
           <div class="monitor-header">
-            <strong>Monitor ${m.info.index + 1} ${m.info.isPrimary ? "(Principal)" : ""}</strong>
+            <strong>Pantalla ${m.info.index + 1} ${m.info.isPrimary ? "(Principal)" : ""}</strong>
             <span class="status-chip ${chipClass}">${chipText}</span>
           </div>
-          <div class="muted">${m.info.width} × ${m.info.height} · Posición (${m.info.x}, ${m.info.y})</div>
+          <div class="muted">${m.info.width} × ${m.info.height}</div>
           <div style="margin-top:6px;font-size:13px;">
-            Escena actual: <strong>${escapeHtml(getWallpaperLabel(m.wallpaperId))}</strong>
+            Fondo actual: <strong>${escapeHtml(getWallpaperLabel(m.wallpaperId))}</strong>
           </div>
         </div>
       `;
@@ -397,10 +507,11 @@ async function handleImportLocal() {
     const imported = await invoke<WallpaperItem | null>("import_local_media_dialog");
     if (imported) {
       await refreshAll();
-      showToast(`"${imported.title}" agregado. Haz clic para aplicarlo.`);
+      switchTab("local");
+      showToast(`"${imported.title}" agregado a Mis Fondos.`);
     }
   } catch (err) {
-    showToast(`Error importando archivo: ${err}`, true);
+    showToast(`Error agregando archivo: ${err}`, true);
   }
 }
 
@@ -419,12 +530,13 @@ function bindEvents() {
   });
 
   document.getElementById("btn-import-media")!.addEventListener("click", handleImportLocal);
+  document.getElementById("btn-import-from-discover")!.addEventListener("click", handleImportLocal);
 
   document.getElementById("btn-random-now")!.addEventListener("click", async () => {
     try {
       const pickedId = await invoke<string>("randomize_wallpaper");
       await refreshAll();
-      showToast(`Escena aleatoria: ${getWallpaperLabel(pickedId)}`);
+      showToast(`Fondo aleatorio: ${getWallpaperLabel(pickedId)}`);
     } catch (err) {
       showToast(`${err}`, true);
     }
@@ -498,5 +610,6 @@ function bindEvents() {
   }, 3000);
 }
 
+renderDiscoverSites();
 bindEvents();
 refreshAll();

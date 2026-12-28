@@ -463,6 +463,35 @@ fn randomize_wallpaper(state: State<'_, SharedEngine>) -> Result<String, String>
     engine.randomize_now()
 }
 
+#[tauri::command]
+fn open_resource_site(url: String) -> Result<(), String> {
+    // Allowlist of safe, curated free wallpaper galleries only
+    const ALLOWED_PREFIXES: &[&str] = &[
+        "https://motionbgs.com/",
+        "https://moewalls.com/",
+        "https://mylivewallpapers.com/",
+        "https://www.pexels.com/",
+        "https://pixabay.com/",
+        "https://wallhaven.cc/",
+        "https://unsplash.com/",
+    ];
+    if !ALLOWED_PREFIXES.iter().any(|p| url.starts_with(p)) {
+        return Err("Enlace no permitido.".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir el navegador: {e}"))?;
+    }
+    Ok(())
+}
+
 pub fn run() {
     std::panic::set_hook(Box::new(|info| {
         if let Some(dir) = dirs::config_dir() {
@@ -495,6 +524,7 @@ pub fn run() {
             stop_all_wallpapers,
             toggle_global_pause,
             randomize_wallpaper,
+            open_resource_site,
         ])
         .setup(move |app| {
             if start_minimized {
