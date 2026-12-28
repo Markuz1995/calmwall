@@ -69,29 +69,15 @@ impl ShaderEngine {
         }
     }
 
-    fn ensure_thread(&mut self) -> Result<&Sender<EngineMsg>, String> {
+    fn ensure_thread(&mut self) -> &Sender<EngineMsg> {
         if self.tx.is_none() {
             let (tx, rx) = mpsc::channel::<EngineMsg>();
-            let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
-
             thread::spawn(move || {
-                match init_wgpu_state() {
-                    Ok(mut state) => {
-                        let _ = ready_tx.send(Ok(()));
-                        run_render_loop(&mut state, rx);
-                    }
-                    Err(e) => {
-                        let _ = ready_tx.send(Err(e));
-                    }
-                }
+                run_render_loop(rx);
             });
-
-            ready_rx
-                .recv()
-                .map_err(|e| format!("Error iniciando motor GPU: {e}"))??;
             self.tx = Some(tx);
         }
-        Ok(self.tx.as_ref().unwrap())
+        self.tx.as_ref().unwrap()
     }
 
     pub fn start_on_monitor(
@@ -104,7 +90,7 @@ impl ShaderEngine {
         fps_cap: u32,
         speed: f32,
     ) -> Result<(), String> {
-        let tx = self.ensure_thread()?;
+        let tx = self.ensure_thread();
         let _ = tx.send(EngineMsg::SetParams { fps_cap, speed });
         tx.send(EngineMsg::SetMonitor {
             monitor_index,
@@ -199,38 +185,82 @@ struct WgpuState {
     speed: f32,
 }
 
-fn init_wgpu_state() -> Result<WgpuState, String> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN | wgpu::Backends::GL,
-        ..Default::default()
-    });
+fn create_surface_for_hwnd(
+    instance: &wgpu::Instance,
+    hwnd: isize,
+) -> Option<wgpu::Surface<'static>> {
+    let nz = NonZeroIsize::new(hwnd)?;
+    let raw_window_handle = RawWindowHandle::Win32(Win32WindowHandle::new(nz));
+    let raw_display_handle = RawDisplayHandle::Windows(WindowsDisplayHandle::new());
 
+    unsafe {
+        instance
+            .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                raw_display_handle,
+                raw_window_handle,
+            })
+            .ok()
+    }
+}
+
+/// Initializes wgpu lazily using the FIRST real monitor surface as `compatible_surface`,
+/// guaranteeing the chosen GPU adapter/queue family supports presenting to our Win32 HWNDs!
+fn init_wgpu_for_hwnd(first_hwnd: isize) -> Option<(WgpuState, wgpu::Surface<'static>)> {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|e| format!("Error creando runtime GPU: {e}"))?;
+        .ok()?;
 
-    let adapter = rt
-        .block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+    // Prefer native DX12 on Windows, falling back to Vulkan / GL if needed
+    let backend_order = [
+        wgpu::Backends::DX12,
+        wgpu::Backends::VULKAN,
+        wgpu::Backends::GL,
+    ];
+
+    let mut chosen = None;
+    for backend in backend_order {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: backend,
+            ..Default::default()
+        });
+        let Some(surface) = create_surface_for_hwnd(&instance, first_hwnd) else {
+            continue;
+        };
+        let adapter = rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: None,
+            compatible_surface: Some(&surface),
             force_fallback_adapter: false,
-        }))
-        .ok_or_else(|| "No se encontró adaptador GPU compatible con wgpu.".to_string())?;
+        }));
+        if let Some(adapter) = adapter {
+            let caps = surface.get_capabilities(&adapter);
+            if !caps.formats.is_empty() {
+                chosen = Some((instance, surface, adapter, caps));
+                break;
+            }
+        }
+    }
+
+    let (instance, first_surface, adapter, caps) = chosen?;
 
     let (device, queue) = rt
         .block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("CalmWall GPU"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::downlevel_defaults(),
+                required_limits: adapter.limits(),
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
             },
             None,
         ))
-        .map_err(|e| format!("No se pudo inicializar dispositivo GPU: {e}"))?;
+        .ok()?;
 
-    let surface_format = wgpu::TextureFormat::Bgra8Unorm;
+    let surface_format = caps
+        .formats
+        .iter()
+        .copied()
+        .find(|f| *f == wgpu::TextureFormat::Bgra8Unorm)
+        .unwrap_or(caps.formats[0]);
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("CalmWall Shaders"),
@@ -309,7 +339,6 @@ fn init_wgpu_state() -> Result<WgpuState, String> {
         ..Default::default()
     });
 
-    // 1x1 dummy texture bound when rendering procedural scenes without an image
     let dummy_tex = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Dummy 1x1"),
         size: wgpu::Extent3d {
@@ -345,7 +374,7 @@ fn init_wgpu_state() -> Result<WgpuState, String> {
     );
     let dummy_view = dummy_tex.create_view(&wgpu::TextureViewDescriptor::default());
 
-    Ok(WgpuState {
+    let state = WgpuState {
         instance,
         adapter,
         device,
@@ -358,7 +387,9 @@ fn init_wgpu_state() -> Result<WgpuState, String> {
         monitors: HashMap::new(),
         fps_cap: 30,
         speed: 1.0,
-    })
+    };
+
+    Some((state, first_surface))
 }
 
 fn load_image_texture(
@@ -438,6 +469,7 @@ fn create_bind_group(
 
 fn configure_monitor(
     state: &mut WgpuState,
+    precreated_surface: Option<wgpu::Surface<'static>>,
     monitor_index: usize,
     hwnd: isize,
     width: u32,
@@ -459,7 +491,6 @@ fn configure_monitor(
         }
     };
 
-    // Reuse existing surface if HWND hasn't changed
     if let Some(existing) = state.monitors.get_mut(&monitor_index) {
         if existing.hwnd == hwnd {
             let tex_ref = custom_view.as_ref().unwrap_or(&state.dummy_view);
@@ -479,39 +510,29 @@ fn configure_monitor(
         }
     }
 
-    let Some(nz) = NonZeroIsize::new(hwnd) else {
+    let Some(surface) = precreated_surface.or_else(|| create_surface_for_hwnd(&state.instance, hwnd))
+    else {
         return;
-    };
-    let raw_window_handle = RawWindowHandle::Win32(Win32WindowHandle::new(nz));
-    let raw_display_handle = RawDisplayHandle::Windows(WindowsDisplayHandle::new());
-
-    let surface = match unsafe {
-        state
-            .instance
-            .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle,
-                raw_window_handle,
-            })
-    } {
-        Ok(s) => s,
-        Err(_) => return,
     };
 
     let caps = surface.get_capabilities(&state.adapter);
+    if caps.formats.is_empty() {
+        return;
+    }
+
     let format = if caps.formats.contains(&state.surface_format) {
         state.surface_format
     } else {
-        caps.formats
-            .first()
-            .copied()
-            .unwrap_or(state.surface_format)
+        // Skip incompatible surface instead of panicking
+        return;
     };
 
+    let max_dim = state.device.limits().max_texture_dimension_2d.max(2048);
     let config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         format,
-        width: width.max(1),
-        height: height.max(1),
+        width: width.clamp(1, max_dim),
+        height: height.clamp(1, max_dim),
         present_mode: wgpu::PresentMode::Fifo,
         alpha_mode: caps
             .alpha_modes
@@ -556,8 +577,11 @@ fn configure_monitor(
     );
 }
 
-fn run_render_loop(state: &mut WgpuState, rx: mpsc::Receiver<EngineMsg>) {
+fn run_render_loop(rx: mpsc::Receiver<EngineMsg>) {
     let start = Instant::now();
+    let mut state_opt: Option<WgpuState> = None;
+    let mut pending_fps: u32 = 30;
+    let mut pending_speed: f32 = 1.0;
 
     loop {
         while let Ok(msg) = rx.try_recv() {
@@ -569,36 +593,71 @@ fn run_render_loop(state: &mut WgpuState, rx: mpsc::Receiver<EngineMsg>) {
                     height,
                     target,
                 } => {
-                    configure_monitor(state, monitor_index, hwnd, width, height, target);
+                    let mut precreated = None;
+                    if state_opt.is_none() {
+                        if let Some((mut st, surf)) = init_wgpu_for_hwnd(hwnd) {
+                            st.fps_cap = pending_fps;
+                            st.speed = pending_speed;
+                            state_opt = Some(st);
+                            precreated = Some(surf);
+                        }
+                    }
+                    if let Some(state) = state_opt.as_mut() {
+                        configure_monitor(
+                            state,
+                            precreated,
+                            monitor_index,
+                            hwnd,
+                            width,
+                            height,
+                            target,
+                        );
+                    }
                 }
                 EngineMsg::SetPaused {
                     monitor_index,
                     paused,
                 } => {
-                    if let Some(m) = state.monitors.get_mut(&monitor_index) {
-                        m.paused = paused;
+                    if let Some(state) = state_opt.as_mut() {
+                        if let Some(m) = state.monitors.get_mut(&monitor_index) {
+                            m.paused = paused;
+                        }
                     }
                 }
                 EngineMsg::SetParams { fps_cap, speed } => {
-                    state.fps_cap = fps_cap;
-                    state.speed = speed.clamp(0.25, 2.0);
+                    pending_fps = fps_cap;
+                    pending_speed = speed.clamp(0.25, 2.0);
+                    if let Some(state) = state_opt.as_mut() {
+                        state.fps_cap = pending_fps;
+                        state.speed = pending_speed;
+                    }
                 }
                 EngineMsg::StopMonitor { monitor_index } => {
-                    state.monitors.remove(&monitor_index);
+                    if let Some(state) = state_opt.as_mut() {
+                        state.monitors.remove(&monitor_index);
+                    }
                 }
                 EngineMsg::StopAll => {
-                    state.monitors.clear();
+                    if let Some(state) = state_opt.as_mut() {
+                        state.monitors.clear();
+                    }
                 }
                 EngineMsg::Shutdown => {
-                    state.monitors.clear();
+                    if let Some(state) = state_opt.as_mut() {
+                        state.monitors.clear();
+                    }
                     return;
                 }
             }
         }
 
+        let Some(state) = state_opt.as_mut() else {
+            thread::sleep(Duration::from_millis(120));
+            continue;
+        };
+
         let any_active = state.monitors.values().any(|m| !m.paused);
         if !any_active {
-            // Near-zero CPU/GPU when all monitors are paused or idle
             thread::sleep(Duration::from_millis(120));
             continue;
         }

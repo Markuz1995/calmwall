@@ -464,6 +464,14 @@ fn randomize_wallpaper(state: State<'_, SharedEngine>) -> Result<String, String>
 }
 
 pub fn run() {
+    std::panic::set_hook(Box::new(|info| {
+        if let Some(dir) = dirs::config_dir() {
+            let log_path = dir.join("CalmWall").join("crash.log");
+            let msg = format!("{info}\n");
+            let _ = std::fs::write(&log_path, msg);
+        }
+    }));
+
     let start_minimized = std::env::args().any(|a| a == "--minimized");
     let engine = Arc::new(Mutex::new(
         EngineCore::new().expect("No se pudo inicializar CalmWall"),
