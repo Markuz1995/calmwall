@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 pub struct LibraryStore {
     pub wallpapers_dir: PathBuf,
+    pub thumbs_dir: PathBuf,
     pub config_path: PathBuf,
     pub library_path: PathBuf,
 }
@@ -17,14 +18,17 @@ impl LibraryStore {
             .unwrap_or_else(|| PathBuf::from("."))
             .join("CalmWall");
         let wallpapers_dir = base_dir.join("wallpapers");
+        let thumbs_dir = base_dir.join("thumbs");
         fs::create_dir_all(&wallpapers_dir)
             .map_err(|e| format!("No se pudo crear carpeta de fondos: {e}"))?;
+        let _ = fs::create_dir_all(&thumbs_dir);
 
         let config_path = base_dir.join("config.json");
         let library_path = base_dir.join("library.json");
 
         Ok(Self {
             wallpapers_dir,
+            thumbs_dir,
             config_path,
             library_path,
         })
@@ -94,6 +98,7 @@ impl LibraryStore {
             id,
             title,
             file_path: dest_path.to_string_lossy().to_string(),
+            thumbnail_path: None,
             source: "local".to_string(),
             category: if is_image {
                 "Imagen Viva".to_string()
@@ -132,6 +137,50 @@ impl LibraryStore {
         Ok(updated)
     }
 
+    pub fn generate_video_thumbnail(
+        &self,
+        mpv_exe: &Path,
+        item_id: &str,
+        video_path: &str,
+    ) -> Option<String> {
+        let final_thumb = self.thumbs_dir.join(format!("{item_id}.jpg"));
+        if final_thumb.is_file() {
+            return Some(final_thumb.to_string_lossy().to_string());
+        }
+
+        let tmp_dir = self.thumbs_dir.join(format!("tmp-{item_id}"));
+        let _ = fs::create_dir_all(&tmp_dir);
+
+        let mut cmd = std::process::Command::new(mpv_exe);
+        cmd.arg("--no-config")
+            .arg("--no-audio")
+            .arg("--vo=image")
+            .arg("--vo-image-format=jpg")
+            .arg("--vo-image-jpeg-quality=80")
+            .arg(format!("--vo-image-outdir={}", tmp_dir.display()))
+            .arg("--frames=1")
+            .arg("--start=1")
+            .arg("--vf=scale=480:-2")
+            .arg(video_path);
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+
+        let _ = cmd.output();
+
+        let generated = tmp_dir.join("00000001.jpg");
+        let result = if generated.is_file() && fs::rename(&generated, &final_thumb).is_ok() {
+            Some(final_thumb.to_string_lossy().to_string())
+        } else {
+            None
+        };
+        let _ = fs::remove_dir_all(&tmp_dir);
+        result
+    }
+
     pub fn remove_wallpaper(&self, id: &str) -> Result<(), String> {
         let mut list = self.load_library();
         if let Some(pos) = list.iter().position(|w| w.id == id) {
@@ -139,6 +188,10 @@ impl LibraryStore {
             let p = Path::new(&removed.file_path);
             if p.starts_with(&self.wallpapers_dir) && p.is_file() {
                 let _ = fs::remove_file(p);
+            }
+            let thumb = self.thumbs_dir.join(format!("{id}.jpg"));
+            if thumb.is_file() {
+                let _ = fs::remove_file(thumb);
             }
             self.save_library(&list)?;
         }

@@ -36,6 +36,7 @@ interface WallpaperItem {
   id: string;
   title: string;
   filePath: string;
+  thumbnailPath?: string | null;
   source: string;
   category: string;
   mediaType: string;
@@ -342,7 +343,9 @@ function renderLibrary() {
       const isImg = item.mediaType === "image";
       const thumbMarkup = isImg
         ? `<img src="${escapeHtml(convertFileSrc(item.filePath))}" alt="${escapeHtml(item.title)}" loading="lazy" />`
-        : `<video src="${escapeHtml(convertFileSrc(item.filePath))}#t=1" muted preload="metadata"></video>`;
+        : item.thumbnailPath
+          ? `<img src="${escapeHtml(convertFileSrc(item.thumbnailPath))}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+          : `<video src="${escapeHtml(convertFileSrc(item.filePath))}#t=1" muted preload="metadata"></video>`;
 
       const overlayControl = isImg
         ? `

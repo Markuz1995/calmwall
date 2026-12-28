@@ -51,6 +51,8 @@ pub struct WallpaperItem {
     pub id: String,
     pub title: String,
     pub file_path: String,
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
     pub source: String,     // "local"
     pub category: String,   // "Imagen Viva" | "Video local"
     pub media_type: String, // "image" | "video"
