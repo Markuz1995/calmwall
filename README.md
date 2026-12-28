@@ -57,9 +57,19 @@ winget install --id shinchiro.mpv -e --accept-package-agreements --accept-source
 ```
 
 ### Paso 2: Instalar CalmWall
-1. Ve a **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** y descarga `CalmWall_1.0.0_x64_en-US.msi` (o `CalmWall_1.0.0_x64-setup.exe`).
+1. Ve a **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** y descarga `CalmWall_1.0.1_x64_en-US.msi` (o `CalmWall_1.0.1_x64-setup.exe`).
 2. Ejecuta el instalador y sigue el asistente.
 3. Abre **CalmWall** desde el Menú Inicio.
+
+> **Nota sobre Microsoft Defender SmartScreen:**
+> Como CalmWall es un proyecto open-source independiente sin certificado comercial de firma de código (*Code Signing*), Edge o Windows pueden mostrar *"no se descarga habitualmente"* o *"Windows protegió su PC"*.
+> * En Edge: haz clic en `...` → **Conservar** → **Mostrar más** → **Mantener de todos modos**.
+> * En Windows: haz clic en **Más información** → **Ejecutar de todas formas**.
+> * **Verificación de integridad:** Todos los instaladores se compilan de forma transparente desde este repositorio mediante GitHub Actions. A partir de los nuevos releases puedes verificar el hash con PowerShell frente al archivo `checksums.sha256` adjunto:
+>   ```powershell
+>   Get-FileHash .\CalmWall_1.0.1_x64_en-US.msi -Algorithm SHA256
+>   ```
+> * Si prefieres no usar binarios precompilados, puedes compilar CalmWall tú mismo desde el código fuente más abajo.
 
 ### Paso 3: Usar fondos y configurar fuentes (Opcional)
 * **Sin claves:** Abre **Explorar y Descargar** → **Wallhaven Imágenes** para bajar fondos 1080p/4K de inmediato, o sube tus propios videos/imágenes en **Biblioteca**.
