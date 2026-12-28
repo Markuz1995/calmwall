@@ -11,6 +11,12 @@ Pensada para setups de **1 o 2 monitores** con mínimo consumo de recursos, sin 
 
 ---
 
+## 🖼️ Vista previa
+
+![CalmWall — Panel Mis Fondos](docs/screenshots/calmwall-library.png)
+
+---
+
 ## ⬇️ Descarga desde Releases
 
 Descarga la última versión desde **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** (compilada automáticamente por GitHub Actions con *Build Provenance Attestation* y `checksums.sha256`):
