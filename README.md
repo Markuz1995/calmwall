@@ -1,82 +1,98 @@
 # 🌊 CalmWall
 
-**Motor ultraligero de fondos de pantalla dinámicos infinitos en GPU para Windows 11**, escrito en **Rust + wgpu + Tauri v2**.
+**Aplicación ultraligera de fondos de pantalla relajantes (videos, fotos animadas y escenas incluidas) para Windows 10 y 11**, construida en **Rust + Tauri v2**.
 
-Flujo **100% continuo e infinito** (sin cortes, sin reinicios bruscos, sin descargas externas ni API keys), diseñado para configuraciones **multimonitor** con mínimo consumo de CPU, GPU y RAM.
+Pensada para setups de **1 o 2 monitores** con mínimo consumo de recursos, sin telemetría y 100% open-source.
 
 [![Release](https://img.shields.io/github/v/release/Markuz1995/calmwall?style=flat-square&color=14b8a6)](https://github.com/Markuz1995/calmwall/releases/latest)
-[![Platform](https://img.shields.io/badge/Windows-11%20(24H2%2B)-0078d4?style=flat-square)](https://github.com/Markuz1995/calmwall/releases/latest)
-[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20wgpu%20%2B%20Tauri%20v2-orange?style=flat-square)](https://tauri.app/)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=flat-square)](https://github.com/Markuz1995/calmwall/releases/latest)
+[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust%20%2B%20Tauri%20v2-orange?style=flat-square)](https://tauri.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 ---
 
-## ⬇️ Descarga directa (Releases)
+## ⬇️ Descarga desde Releases
 
-Descarga el instalador más reciente desde **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** (incluye verificación `checksums.sha256`):
+Descarga la última versión desde **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** (compilada automáticamente por GitHub Actions con *Build Provenance Attestation* y `checksums.sha256`):
 
-| Archivo | Formato | Descripción |
+| Archivo | Formato | Recomendado para |
 | :--- | :--- | :--- |
-| **CalmWall_1.2.1_x64-setup.exe** | Instalador Windows NSIS (`.exe`) | **Recomendado** — muestra el ícono propio de CalmWall y asistente personalizado |
-| **CalmWall_1.2.1_x64_en-US.msi** | Instalador Windows (`.msi`) | Instalación empresarial/estándar con asistente personalizado |
-| **checksums.sha256** | Hashes SHA-256 | Verificación de integridad de cada instalador |
+| **CalmWall_1.2.2_x64_en-US.msi** | Instalador Windows (`.msi`) | **Recomendado** — menor probabilidad de avisos en el navegador |
+| **CalmWall_1.2.2_x64_portable.zip** | Portable (`.zip`) | Descomprimir y abrir `calmwall.exe` sin instalar |
+| **CalmWall_1.2.2_x64-setup.exe** | Instalador NSIS (`.exe`) | Instalación rápida con asistente e ícono personalizado |
+| **checksums.sha256** | Hashes SHA-256 | Verificación de integridad de cada archivo |
 
----
-
-## ✨ Características principales
-
-* **✦ 8 Escenas Infinitas nativas en GPU (WGSL / `wgpu`):**
-  * **Aurora Boreal**, **Olas Oceánicas**, **Niebla Nocturna**, **Nebulosa Cósmica**, **Lluvia Minimalista**, **Bosque de Luciérnagas**, **Respiración Zen** y **Dunas de Atardecer**.
-  * Renderizadas matemáticamente en tiempo real en tu GPU: **nunca terminan, nunca parpadean y no pesan nada**.
-* **🖼️ Modo "Imagen Viva" (estilo Wallpaper Engine):**
-  * Sube cualquier imagen HD/4K (`.jpg`, `.png`, `.webp`) y superpone capas animadas infinitas en GPU: **Luciérnagas**, **Lluvia suave**, **Niebla lenta** o **Estrellas**.
-* **🖥️ Multimonitor inteligente (Windows 11 24H2+):**
-  * Compatible con la jerarquía moderna `Progman` / `SHELLDLL_DefView` / `WorkerW`.
-  * **Pausa inteligente por monitor:** si trabajas en pantalla completa en el Monitor 1, ese monitor libera el 100% de su GPU mientras el Monitor 2 sigue reproduciendo tu fondo relajante automáticamente.
-* **🪶 Ultraligero y 100% offline:**
-  * Sin API keys, sin descargas de terceros y sin telemetría.
-  * Al cerrar el panel de configuración, la ventana WebView2 se destruye (**0 MB extra**); solo queda el demonio nativo en Rust en la bandeja del sistema.
-  * **Inicio automático con Windows** activado por defecto (`--minimized`) y **Modo Eco 30 FPS**.
-* **🎲 Aleatorio diario e instantáneo:**
-  * Rota automáticamente entre todas tus escenas infinitas e Imágenes Vivas cada día o con un clic desde la bandeja del sistema.
-
----
-
-## 📦 Guía paso a paso de instalación
-
-1. Ve a **[Releases](https://github.com/Markuz1995/calmwall/releases/latest)** y descarga `CalmWall_1.1.0_x64_en-US.msi` (o `CalmWall_1.1.0_x64-setup.exe`).
-2. Ejecuta el instalador y sigue el asistente.
-3. Abre **CalmWall** desde el Menú Inicio:
-   * Al abrirse por primera vez, activa automáticamente la escena infinita **Aurora Boreal** y configura el inicio automático con Windows.
-   * Cierra la ventana cuando termines de elegir tu escena: CalmWall seguirá corriendo silenciosamente en la bandeja del sistema (junto al reloj).
-
-> **Nota sobre Microsoft Defender SmartScreen y verificación SHA-256:**
-> Como CalmWall es un proyecto open-source independiente sin certificado comercial de firma de código (*Code Signing*), Edge o Windows pueden mostrar *"no se descarga habitualmente"* o *"Windows protegió su PC"*.
-> * En Edge: `...` → **Conservar** → **Mostrar más** → **Mantener de todos modos**.
-> * En Windows: **Más información** → **Ejecutar de todas formas**.
-> * **Verificación de integridad:** Todos los instaladores se compilan de forma pública en GitHub Actions. Puedes comprobar el hash SHA-256 con PowerShell frente al archivo `checksums.sha256` del Release:
+> **Nota sobre avisos de Windows Defender / SmartScreen:**
+> Como CalmWall es un proyecto open-source independiente sin certificado comercial de firma de código (*Code Signing*), algunos navegadores o Windows Defender pueden mostrar un falso positivo o *"no se descarga habitualmente"* al bajar ejecutables nuevos.
+> * **Alternativa 1:** Descarga el archivo **`.msi`** o el **`.zip` portable** desde Releases.
+> * **Alternativa 2 (100% libre de bloqueos):** Compila CalmWall directamente en tu equipo siguiendo la guía paso a paso de abajo.
+> * **Verificación SHA-256 en PowerShell:**
 >   ```powershell
->   Get-FileHash .\CalmWall_1.1.0_x64_en-US.msi -Algorithm SHA256
+>   Get-FileHash .\CalmWall_1.2.2_x64_en-US.msi -Algorithm SHA256
 >   ```
 
 ---
 
-## 🛠️ Compilar desde el código fuente
+## ✨ Qué puedes hacer con CalmWall
 
-### Requisitos
-* [Rust](https://rustup.rs/) (toolchain MSVC en Windows)
-* [Node.js](https://nodejs.org/) (v20+) y `pnpm`
-* Visual Studio Build Tools (carga de trabajo C++)
+* **🖼️ Mis Fondos (Videos y Fotos Vivas):** Agrega múltiples fotos o videos a la vez. A cualquier foto HD/4K puedes añadirle efectos suaves (**luciérnagas**, **lluvia**, **niebla** o **estrellas**), o dejarla fija con **0% de consumo**.
+* **🌐 Conseguir Fondos:** Acceso directo a galerías gratuitas de videos en bucle (*MotionBgs*, *MoeWalls*, *Pexels*, *Pixabay*) e imágenes 4K (*Wallhaven*, *Unsplash*).
+* **✦ 8 Escenas Incluidas:** Aurora Boreal, Olas Oceánicas, Niebla Nocturna, Nebulosa Cósmica, Lluvia Minimalista, Bosque de Luciérnagas, Respiración Zen y Dunas de Atardecer.
+* **🖥️ Multimonitor inteligente:** Si abres un programa maximizado en una pantalla, solo esa pantalla se pausa para ahorrar energía mientras tu otra pantalla sigue mostrando el fondo relajante.
+* **🪶 Bajo consumo y compatibilidad sin GPU dedicada:** Al cerrar el panel de configuración se libera la ventana por completo; funciona incluso en equipos sin tarjeta gráfica dedicada.
+* **🎲 Cambio aleatorio diario** e **inicio automático con Windows** junto al reloj.
 
-### Comandos
+---
+
+## 🛠️ Cómo instalar el repositorio y compilar CalmWall en local (Paso a paso)
+
+Si prefieres compilar el programa tú mismo desde el código fuente (evitando cualquier bloqueo de descargas del navegador), sigue estos pasos en **Windows PowerShell**:
+
+### 1. Requisitos previos
+Instala las herramientas necesarias (si ya tienes alguna, puedes omitir su línea):
+
+```powershell
+# 1. Git
+winget install --id Git.Git -e --accept-package-agreements --accept-source-agreements
+
+# 2. Node.js (incluye npm)
+winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements
+
+# 3. Rust (toolchain MSVC)
+winget install --id Rustlang.Rustup -e --accept-package-agreements --accept-source-agreements
+
+# 4. Visual Studio Build Tools (carga de trabajo C++ requerida por Rust en Windows)
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --accept-package-agreements --accept-source-agreements --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+# 5. (Opcional) mpv — solo necesario si quieres reproducir videos locales (.mp4 / .webm / .mov)
+winget install --id shinchiro.mpv -e --accept-package-agreements --accept-source-agreements
+```
+
+Cierra y vuelve a abrir PowerShell para que se actualice el `PATH`, e instala `pnpm`:
+
+```powershell
+npm install -g pnpm
+```
+
+### 2. Clonar el repositorio
 ```powershell
 git clone https://github.com/Markuz1995/calmwall.git
 cd calmwall
+```
+
+### 3. Instalar dependencias y compilar
+```powershell
 pnpm install
 pnpm tauri build
 ```
 
-Los instaladores generados quedan en `src-tauri/target/release/bundle/msi/` y `src-tauri/target/release/bundle/nsis/`.
+*(La primera compilación tarda ~2–4 minutos mientras Rust compila las dependencias; las siguientes son mucho más rápidas).*
+
+### 4. Ejecutar o instalar el resultado
+Al terminar, encontrarás tus archivos compilados localmente en:
+* **Ejecutable directo:** `src-tauri\target\release\calmwall.exe`
+* **Instalador MSI:** `src-tauri\target\release\bundle\msi\CalmWall_1.2.2_x64_en-US.msi`
+* **Instalador Setup (.exe):** `src-tauri\target\release\bundle\nsis\CalmWall_1.2.2_x64-setup.exe`
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "calmwall"
-version = "1.2.1"
+version = "1.2.2"
 description = "Ultralight Rust GPU live wallpaper engine for Windows multi-monitor setups"
 authors = ["CalmWall"]
 edition = "2021"
@@ -41,12 +41,11 @@ windows = { version = "0.58", features = [
     "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]
 codegen-units = 1
-lto = true
-opt-level = "s"
-panic = "abort"
-strip = true
+lto = "thin"
+opt-level = 3
