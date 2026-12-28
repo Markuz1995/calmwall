@@ -138,13 +138,14 @@ impl MpvManager {
 
         let mut cmd = Command::new(mpv_exe);
         cmd.arg("--no-config")
+            .arg("--profile=fast")
             .arg(format!("--wid={host_hwnd}"))
             .arg("--hwdec=d3d11va")
             .arg("--vo=gpu")
             .arg("--gpu-context=d3d11")
-            .arg("--cache=yes")
-            .arg("--demuxer-max-bytes=120MiB")
-            .arg("--demuxer-readahead-secs=15")
+            .arg("--cache=no")
+            .arg("--demuxer-max-bytes=16MiB")
+            .arg("--demuxer-max-back-bytes=8MiB")
             .arg("--no-osc")
             .arg("--no-osd-bar")
             .arg("--no-input-default-bindings")
@@ -166,9 +167,8 @@ impl MpvManager {
             cmd.arg(format!("--volume={}", volume.min(100)));
         }
 
-        if eco_fps_cap > 0 {
-            cmd.arg(format!("--vf=fps={eco_fps_cap}"));
-        }
+        // Keep zero-copy GPU decoding (avoid CPU lavfi fps filter on videos)
+        let _ = eco_fps_cap;
 
         if is_playlist {
             cmd.arg("--image-display-duration=25")

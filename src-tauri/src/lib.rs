@@ -361,22 +361,27 @@ fn get_library(state: State<'_, SharedEngine>) -> Result<Vec<WallpaperItem>, Str
 }
 
 #[tauri::command]
-fn import_local_media_dialog(state: State<'_, SharedEngine>) -> Result<Option<WallpaperItem>, String> {
-    let file = rfd::FileDialog::new()
-        .set_title("Seleccionar imagen (para Imagen Viva) o video local")
+fn import_local_media_dialog(state: State<'_, SharedEngine>) -> Result<Vec<WallpaperItem>, String> {
+    let files = rfd::FileDialog::new()
+        .set_title("Seleccionar fotos o videos (puedes elegir varios a la vez)")
         .add_filter(
             "Imágenes y videos",
             &["jpg", "jpeg", "png", "webp", "mp4", "webm", "mkv", "mov"],
         )
-        .pick_file();
+        .pick_files();
 
-    let Some(path) = file else {
-        return Ok(None);
+    let Some(paths) = files else {
+        return Ok(Vec::new());
     };
 
     let engine = state.lock().map_err(|_| "Lock error".to_string())?;
-    let item = engine.store.import_local_media(&path)?;
-    Ok(Some(item))
+    let mut imported = Vec::new();
+    for path in paths {
+        if let Ok(item) = engine.store.import_local_media(&path) {
+            imported.push(item);
+        }
+    }
+    Ok(imported)
 }
 
 #[tauri::command]
@@ -469,7 +474,6 @@ fn open_resource_site(url: String) -> Result<(), String> {
     const ALLOWED_PREFIXES: &[&str] = &[
         "https://motionbgs.com/",
         "https://moewalls.com/",
-        "https://mylivewallpapers.com/",
         "https://www.pexels.com/",
         "https://pixabay.com/",
         "https://wallhaven.cc/",

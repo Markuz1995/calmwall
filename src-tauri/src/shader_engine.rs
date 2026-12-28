@@ -641,14 +641,18 @@ fn run_render_loop(rx: mpsc::Receiver<EngineMsg>) {
                     }
                 }
                 EngineMsg::StopMonitor { monitor_index } => {
+                    let mut should_drop = false;
                     if let Some(state) = state_opt.as_mut() {
                         state.monitors.remove(&monitor_index);
+                        should_drop = state.monitors.is_empty();
+                    }
+                    if should_drop {
+                        // Release DX12/wgpu RAM immediately when no monitor uses GPU scenes
+                        state_opt = None;
                     }
                 }
                 EngineMsg::StopAll => {
-                    if let Some(state) = state_opt.as_mut() {
-                        state.monitors.clear();
-                    }
+                    state_opt = None;
                 }
                 EngineMsg::Shutdown => {
                     if let Some(state) = state_opt.as_mut() {

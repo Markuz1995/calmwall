@@ -82,13 +82,6 @@ const VIDEO_SITES: ResourceSite[] = [
     gradient: "linear-gradient(135deg, #251942, #5b3a8a)",
   },
   {
-    name: "MyLiveWallpapers",
-    tag: "Videos MP4",
-    desc: "Fondos dinámicos organizados por categorías: naturaleza, fantasía, ciudades y más.",
-    url: "https://mylivewallpapers.com/",
-    gradient: "linear-gradient(135deg, #102a36, #216869)",
-  },
-  {
     name: "Pexels Videos",
     tag: "Videos HD/4K",
     desc: "Videos gratuitos de naturaleza, océanos, bosques y loops sin derechos de autor.",
@@ -504,14 +497,18 @@ async function saveConfigPatch(patch: Partial<AppConfig>) {
 
 async function handleImportLocal() {
   try {
-    const imported = await invoke<WallpaperItem | null>("import_local_media_dialog");
-    if (imported) {
+    const imported = await invoke<WallpaperItem[]>("import_local_media_dialog");
+    if (imported.length > 0) {
       await refreshAll();
       switchTab("local");
-      showToast(`"${imported.title}" agregado a Mis Fondos.`);
+      const msg =
+        imported.length === 1
+          ? `"${imported[0].title}" agregado a Mis Fondos.`
+          : `${imported.length} fondos agregados a Mis Fondos.`;
+      showToast(msg);
     }
   } catch (err) {
-    showToast(`Error agregando archivo: ${err}`, true);
+    showToast(`Error agregando archivos: ${err}`, true);
   }
 }
 
