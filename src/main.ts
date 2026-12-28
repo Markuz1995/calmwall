@@ -1,5 +1,4 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 
 interface MonitorInfo {
   index: number;
@@ -19,20 +18,28 @@ interface MonitorStatus {
 }
 
 interface EngineStatus {
+  gpuReady: boolean;
   mpvFound: boolean;
-  mpvPath: string | null;
   monitors: MonitorStatus[];
   globalPaused: boolean;
+}
+
+interface ShaderSceneInfo {
+  id: string;
+  sceneNum: number;
+  title: string;
+  subtitle: string;
+  gradientCss: string;
 }
 
 interface WallpaperItem {
   id: string;
   title: string;
   filePath: string;
-  thumbnailUrl: string | null;
   source: string;
   category: string;
-  mediaType?: string;
+  mediaType: string;
+  overlayId: number;
   addedAt: string;
   fileSizeBytes: number;
 }
@@ -46,41 +53,15 @@ interface AppConfig {
   muted: boolean;
   volume: number;
   dailyRandom: boolean;
-  playlistShuffle: boolean;
-  smoothFade: boolean;
   lastRandomDate: string | null;
   autostart: boolean;
-  pexelsApiKey: string;
-  pixabayApiKey: string;
   mpvPath: string | null;
-}
-
-interface RemoteWallpaper {
-  id: string;
-  title: string;
-  category: string;
-  source: string;
-  mediaType: string;
-  thumbnailUrl: string;
-  videoUrl: string;
-  resolution: string;
-  author: string;
-}
-
-interface DownloadProgressEvent {
-  remoteId: string;
-  title: string;
-  downloadedBytes: number;
-  totalBytes: number | null;
-  percent: number;
-  status: string;
 }
 
 let config: AppConfig;
 let status: EngineStatus;
+let scenes: ShaderSceneInfo[] = [];
 let library: WallpaperItem[] = [];
-let currentSource = "wallhaven";
-let exploreLoaded = false;
 
 const toastBar = document.getElementById("toast-bar") as HTMLDivElement;
 let toastTimer: number | undefined;
@@ -91,7 +72,7 @@ function showToast(msg: string, isError = false) {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     toastBar.classList.add("hidden");
-  }, 4200);
+  }, 4000);
 }
 
 function formatSize(bytes: number): string {
@@ -108,14 +89,25 @@ function escapeHtml(text: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function getWallpaperLabel(id: string | null): string {
+  if (!id) return "Ninguno";
+  const s = scenes.find((x) => x.id === id);
+  if (s) return `${s.title} (GPU Infinito)`;
+  const w = library.find((x) => x.id === id);
+  if (w) return w.title;
+  return id;
+}
+
 async function refreshAll() {
   try {
-    [config, status, library] = await Promise.all([
+    [scenes, config, status, library] = await Promise.all([
+      invoke<ShaderSceneInfo[]>("get_shader_scenes"),
       invoke<AppConfig>("get_config"),
       invoke<EngineStatus>("get_status"),
       invoke<WallpaperItem[]>("get_library"),
     ]);
     renderSidebarStatus();
+    renderScenes();
     renderLibrary();
     renderMonitors();
     renderSettings();
@@ -129,36 +121,37 @@ function renderSidebarStatus() {
   const label = document.getElementById("engine-label")!;
   const pauseBtn = document.getElementById("btn-pause-toggle")!;
 
-  if (!status.mpvFound) {
-    dot.className = "dot warn";
-    label.textContent = "mpv.exe no encontrado";
-  } else if (status.globalPaused) {
+  if (status.globalPaused) {
     dot.className = "dot warn";
     label.textContent = "Pausado manualmente";
   } else {
     const playingCount = status.monitors.filter((m) => m.isPlaying).length;
     dot.className = "dot ok";
-    label.textContent = `${playingCount}/${status.monitors.length} pantallas activas`;
+    label.textContent = `GPU · ${playingCount}/${status.monitors.length} pantallas activas`;
   }
 
   pauseBtn.textContent = status.globalPaused ? "▶ Reanudar" : "⏸ Pausar";
 }
 
-function renderLibrary() {
-  const grid = document.getElementById("library-grid")!;
+function getSelectedMonitorTarget(): number | null {
+  const targetSelect = document.getElementById("target-monitor-select") as HTMLSelectElement;
+  if (!config.sameOnAllMonitors && targetSelect && targetSelect.value && targetSelect.value !== "all") {
+    return Number(targetSelect.value);
+  }
+  return null;
+}
+
+function renderScenes() {
+  const grid = document.getElementById("scenes-grid")!;
   const targetWrap = document.getElementById("target-monitor-wrap")!;
   const targetSelect = document.getElementById("target-monitor-select") as HTMLSelectElement;
 
   const quickDaily = document.getElementById("quick-daily-toggle") as HTMLInputElement;
   quickDaily.checked = config.dailyRandom;
-  const playlistBtn = document.getElementById("btn-playlist-shuffle") as HTMLButtonElement;
-  playlistBtn.textContent = config.playlistShuffle
-    ? "● Aleatorio fluido activo"
-    : "▶ Aleatorio fluido";
   const desc = document.getElementById("daily-banner-desc")!;
-  desc.textContent = config.playlistShuffle
-    ? `Reproduciendo tus ${library.length} videos en orden aleatorio con transición difuminada a oscuro.`
-    : "Rota todos tus videos (y el fondo por defecto) con transición difuminada, o elige 1 solo video abajo (también suaviza su reinicio).";
+  desc.textContent = config.lastRandomDate
+    ? `Último cambio automático: ${config.lastRandomDate}. Flujo 100% continuo sin cortes.`
+    : "Cambia automáticamente a una nueva escena relajante cada día.";
 
   if (!config.sameOnAllMonitors && status.monitors.length > 1) {
     targetWrap.classList.remove("hidden");
@@ -176,18 +169,64 @@ function renderLibrary() {
     targetWrap.classList.add("hidden");
   }
 
+  const activeIds = new Set(status.monitors.map((m) => m.wallpaperId).filter(Boolean));
+
+  grid.innerHTML = scenes
+    .map((scene) => {
+      const isActive = activeIds.has(scene.id);
+      return `
+        <article class="wall-card ${isActive ? "active-wall" : ""}">
+          <div class="thumb-box" data-apply-scene="${escapeHtml(scene.id)}" style="background:${escapeHtml(scene.gradientCss)};">
+            <div class="badge-row">
+              <span class="badge">∞ GPU</span>
+              ${isActive ? `<span class="badge active">Activo</span>` : ""}
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-title">${escapeHtml(scene.title)}</div>
+            <div class="card-meta">${escapeHtml(scene.subtitle)}</div>
+            <div class="card-actions">
+              <button class="btn ${isActive ? "btn-secondary" : "btn-primary"}" data-apply-scene="${escapeHtml(scene.id)}" type="button">
+                ${isActive ? "Aplicado" : "Aplicar escena"}
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  grid.querySelectorAll<HTMLElement>("[data-apply-scene]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const id = el.dataset.applyScene!;
+      try {
+        status = await invoke<EngineStatus>("apply_wallpaper", {
+          wallpaperId: id,
+          monitorIndex: getSelectedMonitorTarget(),
+        });
+        renderSidebarStatus();
+        renderScenes();
+        renderLibrary();
+        renderMonitors();
+        showToast("Escena infinita aplicada en GPU.");
+      } catch (err) {
+        showToast(`Error aplicando escena: ${err}`, true);
+      }
+    });
+  });
+}
+
+function renderLibrary() {
+  const grid = document.getElementById("library-grid")!;
+
   if (library.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
-        <h3>Aún no tienes fondos instalados</h3>
-        <p class="muted">Sube un video local (.mp4, .webm, .mov) o ve a <strong>Explorar y Descargar</strong> para bajar paisajes 4K/1080p fluidos.</p>
-        <div style="display:flex;gap:10px;margin-top:8px;">
-          <button class="btn btn-primary" id="empty-go-explore" type="button">Explorar animaciones gratis</button>
-          <button class="btn btn-secondary" id="empty-import" type="button">Subir video local</button>
-        </div>
+        <h3>Sin imágenes o videos locales todavía</h3>
+        <p class="muted">Sube cualquier imagen (.jpg, .png, .webp) para convertirla en una <strong>Imagen Viva</strong> con lluvia, luciérnagas, niebla o estrellas infinitas en GPU.</p>
+        <button class="btn btn-primary" id="empty-import" type="button" style="margin-top:8px;">+ Subir imagen o video</button>
       </div>
     `;
-    document.getElementById("empty-go-explore")?.addEventListener("click", () => switchTab("explore"));
     document.getElementById("empty-import")?.addEventListener("click", handleImportLocal);
     return;
   }
@@ -197,17 +236,25 @@ function renderLibrary() {
   grid.innerHTML = library
     .map((item) => {
       const isActive = activeIds.has(item.id);
-      const isImg =
-        item.mediaType === "image" ||
-        /\.(jpg|jpeg|png|webp)$/i.test(item.filePath);
-      const thumbMarkup = item.thumbnailUrl
-        ? `<img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
-        : isImg
-          ? `<img src="${escapeHtml(convertFileSrc(item.filePath))}" alt="${escapeHtml(item.title)}" loading="lazy" />`
-          : `<video src="${escapeHtml(convertFileSrc(item.filePath))}#t=1" muted preload="metadata"></video>`;
+      const isImg = item.mediaType === "image";
+      const thumbMarkup = isImg
+        ? `<img src="${escapeHtml(convertFileSrc(item.filePath))}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+        : `<video src="${escapeHtml(convertFileSrc(item.filePath))}#t=1" muted preload="metadata"></video>`;
+
+      const overlayControl = isImg
+        ? `
+          <select class="overlay-select" data-overlay-id="${escapeHtml(item.id)}" aria-label="Efecto GPU">
+            <option value="2" ${item.overlayId === 2 ? "selected" : ""}>✨ Luciérnagas (GPU)</option>
+            <option value="1" ${item.overlayId === 1 ? "selected" : ""}>🌧 Lluvia suave (GPU)</option>
+            <option value="3" ${item.overlayId === 3 ? "selected" : ""}>🌫 Niebla lenta (GPU)</option>
+            <option value="4" ${item.overlayId === 4 ? "selected" : ""}>✦ Estrellas (GPU)</option>
+            <option value="0" ${item.overlayId === 0 ? "selected" : ""}>Imagen limpia (Sin efecto)</option>
+          </select>
+        `
+        : "";
 
       return `
-        <article class="wall-card ${isActive ? "active-wall" : ""}" data-id="${escapeHtml(item.id)}">
+        <article class="wall-card ${isActive ? "active-wall" : ""}">
           <div class="thumb-box" data-apply="${escapeHtml(item.id)}">
             ${thumbMarkup}
             <div class="badge-row">
@@ -217,12 +264,13 @@ function renderLibrary() {
           </div>
           <div class="card-body">
             <div class="card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-            <div class="card-meta">${escapeHtml(item.source)} · ${formatSize(item.fileSizeBytes)}</div>
+            <div class="card-meta">${formatSize(item.fileSizeBytes)}</div>
+            ${overlayControl}
             <div class="card-actions">
               <button class="btn ${isActive ? "btn-secondary" : "btn-primary"}" data-apply="${escapeHtml(item.id)}" type="button">
                 ${isActive ? "Aplicado" : "Aplicar"}
               </button>
-              <button class="btn btn-danger btn-icon" data-delete="${escapeHtml(item.id)}" type="button" title="Eliminar de la biblioteca">
+              <button class="btn btn-danger btn-icon" data-delete="${escapeHtml(item.id)}" type="button" title="Eliminar">
                 ✕
               </button>
             </div>
@@ -235,22 +283,32 @@ function renderLibrary() {
   grid.querySelectorAll<HTMLElement>("[data-apply]").forEach((el) => {
     el.addEventListener("click", async () => {
       const id = el.dataset.apply!;
-      const monitorIndex =
-        !config.sameOnAllMonitors && targetSelect.value !== "all"
-          ? Number(targetSelect.value)
-          : null;
       try {
         status = await invoke<EngineStatus>("apply_wallpaper", {
           wallpaperId: id,
-          monitorIndex,
+          monitorIndex: getSelectedMonitorTarget(),
         });
-        config = await invoke<AppConfig>("get_config");
         renderSidebarStatus();
+        renderScenes();
         renderLibrary();
         renderMonitors();
         showToast("Fondo aplicado correctamente.");
       } catch (err) {
-        showToast(`No se pudo aplicar el fondo: ${err}`, true);
+        showToast(`No se pudo aplicar: ${err}`, true);
+      }
+    });
+  });
+
+  grid.querySelectorAll<HTMLSelectElement>("[data-overlay-id]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const id = sel.dataset.overlayId!;
+      const overlayId = Number(sel.value);
+      try {
+        status = await invoke<EngineStatus>("set_image_overlay", { id, overlayId });
+        library = await invoke<WallpaperItem[]>("get_library");
+        showToast("Efecto GPU actualizado.");
+      } catch (err) {
+        showToast(`Error cambiando efecto: ${err}`, true);
       }
     });
   });
@@ -261,7 +319,7 @@ function renderLibrary() {
       try {
         await invoke("delete_wallpaper", { id });
         await refreshAll();
-        showToast("Fondo eliminado de la biblioteca.");
+        showToast("Fondo eliminado.");
       } catch (err) {
         showToast(`Error al eliminar: ${err}`, true);
       }
@@ -273,10 +331,9 @@ function renderMonitors() {
   const container = document.getElementById("monitors-visual")!;
   container.innerHTML = status.monitors
     .map((m) => {
-      const wall = library.find((w) => w.id === m.wallpaperId);
       const chipClass = m.isPlaying ? "playing" : m.isCovered ? "covered" : "";
       const chipText = m.isPlaying
-        ? "● Reproduciendo"
+        ? "● Reproduciendo (GPU)"
         : m.isCovered
           ? "⏸ Pausado (ventana encima)"
           : "Detenido";
@@ -289,13 +346,7 @@ function renderMonitors() {
           </div>
           <div class="muted">${m.info.width} × ${m.info.height} · Posición (${m.info.x}, ${m.info.y})</div>
           <div style="margin-top:6px;font-size:13px;">
-            Fondo actual: <strong>${
-              m.wallpaperId === "__playlist__"
-                ? "Playlist aleatoria fluida (todos los videos)"
-                : wall
-                  ? escapeHtml(wall.title)
-                  : "Ninguno"
-            }</strong>
+            Escena actual: <strong>${escapeHtml(getWallpaperLabel(m.wallpaperId))}</strong>
           </div>
         </div>
       `;
@@ -313,24 +364,16 @@ function renderMonitors() {
 }
 
 function renderSettings() {
-  (document.getElementById("smooth-fade-toggle") as HTMLInputElement).checked = config.smoothFade;
   (document.getElementById("eco-fps-select") as HTMLSelectElement).value = String(
-    config.ecoFpsCap
+    config.ecoFpsCap === 60 ? 60 : 30
   );
   const speedRange = document.getElementById("speed-range") as HTMLInputElement;
   speedRange.value = String(config.playbackSpeed);
   document.getElementById("speed-value")!.textContent = `${config.playbackSpeed.toFixed(1)}x`;
 
-  (document.getElementById("mute-toggle") as HTMLInputElement).checked = config.muted;
-  const volRange = document.getElementById("volume-range") as HTMLInputElement;
-  volRange.value = String(config.volume);
-  document.getElementById("volume-value")!.textContent = `${config.volume}%`;
-
   (document.getElementById("settings-daily-toggle") as HTMLInputElement).checked =
     config.dailyRandom;
   (document.getElementById("autostart-toggle") as HTMLInputElement).checked = config.autostart;
-  (document.getElementById("pexels-key") as HTMLInputElement).value = config.pexelsApiKey;
-  (document.getElementById("pixabay-key") as HTMLInputElement).value = config.pixabayApiKey;
 }
 
 async function saveConfigPatch(patch: Partial<AppConfig>) {
@@ -340,6 +383,7 @@ async function saveConfigPatch(patch: Partial<AppConfig>) {
     });
     status = await invoke<EngineStatus>("get_status");
     renderSidebarStatus();
+    renderScenes();
     renderLibrary();
     renderMonitors();
     renderSettings();
@@ -350,88 +394,13 @@ async function saveConfigPatch(patch: Partial<AppConfig>) {
 
 async function handleImportLocal() {
   try {
-    const imported = await invoke<WallpaperItem | null>("import_local_video_dialog");
+    const imported = await invoke<WallpaperItem | null>("import_local_media_dialog");
     if (imported) {
       await refreshAll();
-      showToast(`"${imported.title}" agregado a tu biblioteca.`);
+      showToast(`"${imported.title}" agregado. Haz clic para aplicarlo.`);
     }
   } catch (err) {
-    showToast(`Error importando video: ${err}`, true);
-  }
-}
-
-async function loadExplore() {
-  const grid = document.getElementById("explore-grid")!;
-  const query = (document.getElementById("explore-query") as HTMLInputElement).value.trim();
-
-  grid.innerHTML = `<div class="empty-state"><p class="muted">Cargando catálogo de animaciones...</p></div>`;
-
-  try {
-    const items = await invoke<RemoteWallpaper[]>("browse_remote_wallpapers", {
-      source: currentSource,
-      query,
-    });
-
-    exploreLoaded = true;
-
-    if (items.length === 0) {
-      grid.innerHTML = `<div class="empty-state"><p class="muted">No se encontraron resultados para esa búsqueda.</p></div>`;
-      return;
-    }
-
-    grid.innerHTML = items
-      .map(
-        (item, idx) => `
-        <article class="wall-card">
-          <div class="thumb-box">
-            ${
-              item.thumbnailUrl
-                ? `<img src="${escapeHtml(item.thumbnailUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
-                : `<div class="thumb-placeholder">▶</div>`
-            }
-            <div class="badge-row">
-              <span class="badge">${escapeHtml(item.category)}</span>
-              <span class="badge">${escapeHtml(item.resolution)}</span>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-            <div class="card-meta">${escapeHtml(item.author)}</div>
-            <div class="card-actions">
-              <button class="btn btn-primary" data-download-idx="${idx}" type="button">
-                ↓ Descargar e instalar
-              </button>
-            </div>
-          </div>
-        </article>
-      `
-      )
-      .join("");
-
-    grid.querySelectorAll<HTMLButtonElement>("[data-download-idx]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const idx = Number(btn.dataset.downloadIdx);
-        const remote = items[idx];
-        btn.disabled = true;
-        btn.textContent = "Descargando...";
-        try {
-          const saved = await invoke<WallpaperItem>("download_wallpaper", { remote });
-          await refreshAll();
-          btn.textContent = "✓ Instalado";
-          showToast(`"${saved.title}" descargado y listo en tu Biblioteca.`);
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = "↓ Reintentar";
-          showToast(`Error descargando: ${err}`, true);
-        }
-      });
-    });
-  } catch (err) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        <p>${escapeHtml(String(err))}</p>
-      </div>
-    `;
+    showToast(`Error importando archivo: ${err}`, true);
   }
 }
 
@@ -442,9 +411,6 @@ function switchTab(tabName: string) {
   document.querySelectorAll(".tab-panel").forEach((p) => {
     p.classList.toggle("active", p.id === `tab-${tabName}`);
   });
-  if (tabName === "explore" && !exploreLoaded) {
-    loadExplore();
-  }
 }
 
 function bindEvents() {
@@ -452,13 +418,13 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab!));
   });
 
-  document.getElementById("btn-import-video")!.addEventListener("click", handleImportLocal);
+  document.getElementById("btn-import-media")!.addEventListener("click", handleImportLocal);
 
   document.getElementById("btn-random-now")!.addEventListener("click", async () => {
     try {
-      const picked = await invoke<WallpaperItem>("randomize_wallpaper");
+      const pickedId = await invoke<string>("randomize_wallpaper");
       await refreshAll();
-      showToast(`Fondo aleatorio aplicado: ${picked.title}`);
+      showToast(`Escena aleatoria: ${getWallpaperLabel(pickedId)}`);
     } catch (err) {
       showToast(`${err}`, true);
     }
@@ -473,29 +439,13 @@ function bindEvents() {
   document.getElementById("btn-stop-all")!.addEventListener("click", async () => {
     status = await invoke<EngineStatus>("stop_all_wallpapers");
     renderSidebarStatus();
+    renderScenes();
     renderLibrary();
     renderMonitors();
     showToast("Fondos detenidos.");
   });
 
   document.getElementById("btn-refresh-monitors")!.addEventListener("click", refreshAll);
-
-  document.getElementById("btn-playlist-shuffle")!.addEventListener("click", async () => {
-    try {
-      status = await invoke<EngineStatus>("start_playlist_shuffle");
-      config = await invoke<AppConfig>("get_config");
-      renderSidebarStatus();
-      renderLibrary();
-      renderMonitors();
-      showToast("Playlist aleatoria fluida activada con transición difuminada.");
-    } catch (err) {
-      showToast(`${err}`, true);
-    }
-  });
-
-  document.getElementById("smooth-fade-toggle")!.addEventListener("change", (e) => {
-    saveConfigPatch({ smoothFade: (e.target as HTMLInputElement).checked });
-  });
 
   document.getElementById("quick-daily-toggle")!.addEventListener("change", (e) => {
     saveConfigPatch({ dailyRandom: (e.target as HTMLInputElement).checked });
@@ -533,64 +483,10 @@ function bindEvents() {
     saveConfigPatch({ playbackSpeed: Number(speedRange.value) });
   });
 
-  document.getElementById("mute-toggle")!.addEventListener("change", (e) => {
-    saveConfigPatch({ muted: (e.target as HTMLInputElement).checked });
-  });
-
-  const volRange = document.getElementById("volume-range") as HTMLInputElement;
-  volRange.addEventListener("input", () => {
-    document.getElementById("volume-value")!.textContent = `${volRange.value}%`;
-  });
-  volRange.addEventListener("change", () => {
-    saveConfigPatch({ volume: Number(volRange.value) });
-  });
-
   document.getElementById("autostart-toggle")!.addEventListener("change", (e) => {
     saveConfigPatch({ autostart: (e.target as HTMLInputElement).checked });
   });
 
-  document.getElementById("btn-save-keys")!.addEventListener("click", async () => {
-    await saveConfigPatch({
-      pexelsApiKey: (document.getElementById("pexels-key") as HTMLInputElement).value.trim(),
-      pixabayApiKey: (document.getElementById("pixabay-key") as HTMLInputElement).value.trim(),
-    });
-    showToast("Ajustes y API keys guardados.");
-  });
-
-  document.querySelectorAll<HTMLButtonElement>(".seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentSource = btn.dataset.source!;
-      loadExplore();
-    });
-  });
-
-  document.getElementById("explore-search-form")!.addEventListener("submit", (e) => {
-    e.preventDefault();
-    loadExplore();
-  });
-
-  // Live download progress bar
-  const progressCard = document.getElementById("download-progress-card")!;
-  const progressTitle = document.getElementById("download-title")!;
-  const progressPercent = document.getElementById("download-percent")!;
-  const progressBar = document.getElementById("download-progress-bar") as HTMLProgressElement;
-
-  listen<DownloadProgressEvent>("download-progress", (event) => {
-    const p = event.payload;
-    if (p.status === "done") {
-      progressCard.classList.add("hidden");
-      return;
-    }
-    progressCard.classList.remove("hidden");
-    progressTitle.textContent = `Descargando: ${p.title}`;
-    const pct = Math.round(p.percent);
-    progressPercent.textContent = p.totalBytes ? `${pct}%` : formatSize(p.downloadedBytes);
-    progressBar.value = pct;
-  });
-
-  // Gentle UI refresh every 3s while panel is open (0 cost when panel is closed!)
   window.setInterval(async () => {
     try {
       status = await invoke<EngineStatus>("get_status");

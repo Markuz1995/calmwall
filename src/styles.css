@@ -431,6 +431,12 @@ input[type="password"]:focus {
   color: var(--text-muted);
 }
 
+.overlay-select {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+
 .card-actions {
   display: flex;
   gap: 8px;

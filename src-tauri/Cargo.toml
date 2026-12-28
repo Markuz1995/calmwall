@@ -1,7 +1,7 @@
 [package]
 name = "calmwall"
-version = "1.0.1"
-description = "Ultralight Rust live wallpaper manager for Windows multi-monitor setups"
+version = "1.1.0"
+description = "Ultralight Rust GPU live wallpaper engine for Windows multi-monitor setups"
 authors = ["CalmWall"]
 edition = "2021"
 
@@ -19,14 +19,16 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "sync"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
-futures-util = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 dirs = "5"
 chrono = { version = "0.4", features = ["serde"] }
 rand = "0.8"
 uuid = { version = "1", features = ["v4"] }
 rfd = "0.15"
+wgpu = "22"
+raw-window-handle = "0.6"
+bytemuck = { version = "1", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [

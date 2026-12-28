@@ -37,33 +37,40 @@ impl Default for OcclusionMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ShaderSceneInfo {
+    pub id: String,
+    pub scene_num: u32,
+    pub title: String,
+    pub subtitle: String,
+    pub gradient_css: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WallpaperItem {
     pub id: String,
     pub title: String,
     pub file_path: String,
-    pub thumbnail_url: Option<String>,
-    pub source: String,
-    pub category: String,
-    #[serde(default = "default_media_video")]
-    pub media_type: String, // "video" | "image"
+    pub source: String,     // "local"
+    pub category: String,   // "Imagen Viva" | "Video local"
+    pub media_type: String, // "image" | "video"
+    #[serde(default)]
+    pub overlay_id: u32, // 0=none, 1=rain, 2=fireflies, 3=fog, 4=stars
     pub added_at: String,
     pub file_size_bytes: u64,
-}
-
-fn default_media_video() -> String {
-    "video".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
+    /// Maps monitor index -> wallpaper ID (either "shader:<id>" or local item UUID)
     #[serde(default)]
     pub monitor_wallpapers: HashMap<usize, String>,
     #[serde(default = "default_true")]
     pub same_on_all_monitors: bool,
     #[serde(default)]
     pub occlusion_mode: OcclusionMode,
-    /// 0 = native FPS, 30 = eco 30 FPS, 60 = smooth 60 FPS
+    /// 30 = Eco 30 FPS (Recommended), 60 = Smooth 60 FPS
     #[serde(default = "default_eco_fps")]
     pub eco_fps_cap: u32,
     #[serde(default = "default_speed")]
@@ -75,17 +82,9 @@ pub struct AppConfig {
     #[serde(default)]
     pub daily_random: bool,
     #[serde(default)]
-    pub playlist_shuffle: bool,
-    #[serde(default = "default_true")]
-    pub smooth_fade: bool,
-    #[serde(default)]
     pub last_random_date: Option<String>,
     #[serde(default = "default_true")]
     pub autostart: bool,
-    #[serde(default)]
-    pub pexels_api_key: String,
-    #[serde(default)]
-    pub pixabay_api_key: String,
     #[serde(default)]
     pub mpv_path: Option<String>,
 }
@@ -113,30 +112,11 @@ impl Default for AppConfig {
             muted: true,
             volume: 0,
             daily_random: false,
-            playlist_shuffle: false,
-            smooth_fade: true,
             last_random_date: None,
             autostart: true,
-            pexels_api_key: String::new(),
-            pixabay_api_key: String::new(),
             mpv_path: None,
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RemoteWallpaper {
-    pub id: String,
-    pub title: String,
-    pub category: String,
-    pub source: String,
-    #[serde(default = "default_media_video")]
-    pub media_type: String, // "video" | "image"
-    pub thumbnail_url: String,
-    pub video_url: String,
-    pub resolution: String,
-    pub author: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -151,19 +131,69 @@ pub struct MonitorStatus {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineStatus {
+    pub gpu_ready: bool,
     pub mpv_found: bool,
-    pub mpv_path: Option<String>,
     pub monitors: Vec<MonitorStatus>,
     pub global_paused: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DownloadProgressEvent {
-    pub remote_id: String,
-    pub title: String,
-    pub downloaded_bytes: u64,
-    pub total_bytes: Option<u64>,
-    pub percent: f32,
-    pub status: String, // "downloading" | "done" | "error"
+pub fn builtin_shader_scenes() -> Vec<ShaderSceneInfo> {
+    vec![
+        ShaderSceneInfo {
+            id: "shader:aurora".to_string(),
+            scene_num: 0,
+            title: "Aurora Boreal".to_string(),
+            subtitle: "Cortinas polares esmeralda y violeta sobre cielo estrellado".to_string(),
+            gradient_css: "linear-gradient(135deg, #071022 0%, #0d4a4d 50%, #3d2c7a 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:ocean".to_string(),
+            scene_num: 1,
+            title: "Olas Oceánicas".to_string(),
+            subtitle: "Ondas marinas suaves con brillo bioluminiscente continuo".to_string(),
+            gradient_css: "linear-gradient(135deg, #06182c 0%, #0d4e6b 55%, #1d8a99 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:fog".to_string(),
+            scene_num: 2,
+            title: "Niebla Nocturna".to_string(),
+            subtitle: "Bruma fluida estilo Vanta en tonos índigo y turquesa".to_string(),
+            gradient_css: "linear-gradient(135deg, #0b1322 0%, #164459 55%, #2d336b 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:cosmic".to_string(),
+            scene_num: 3,
+            title: "Nebulosa Cósmica".to_string(),
+            subtitle: "Nubes espaciales lentas y estrellas parpadeantes infinitas".to_string(),
+            gradient_css: "linear-gradient(135deg, #090b1c 0%, #4b1d78 52%, #115880 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:rain".to_string(),
+            scene_num: 4,
+            title: "Lluvia Minimalista".to_string(),
+            subtitle: "Gotas luminosas suaves sobre atmósfera nocturna calmada".to_string(),
+            gradient_css: "linear-gradient(135deg, #0c1524 0%, #1a3147 55%, #2c5270 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:fireflies".to_string(),
+            scene_num: 5,
+            title: "Bosque de Luciérnagas".to_string(),
+            subtitle: "Colinas nocturnas con destellos cálidos flotando sin fin".to_string(),
+            gradient_css: "linear-gradient(135deg, #06141a 0%, #103634 60%, #7a6428 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:zen".to_string(),
+            scene_num: 6,
+            title: "Respiración Zen".to_string(),
+            subtitle: "Degradado orgánico ultra-ligero (consumo mínimo de GPU)".to_string(),
+            gradient_css: "linear-gradient(135deg, #0c172b 0%, #146970 50%, #373d8c 100%)".to_string(),
+        },
+        ShaderSceneInfo {
+            id: "shader:dunes".to_string(),
+            scene_num: 7,
+            title: "Dunas de Atardecer".to_string(),
+            subtitle: "Ondas cálidas de horizonte en tonos ámbar y ciruela".to_string(),
+            gradient_css: "linear-gradient(135deg, #1f1333 0%, #7d3648 55%, #cf7b4e 100%)".to_string(),
+        },
+    ]
 }
