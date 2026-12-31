@@ -36,17 +36,32 @@ impl DesktopHostManager {
 
     /// Creates (or recreates) one borderless child window per monitor anchored behind desktop icons.
     /// Compatible with Windows 11 24H2+ (Progman child below SHELLDLL_DefView) and Windows 10/11 23H2 (WorkerW).
+    pub fn hosts_healthy(&self, monitors: &[MonitorInfo]) -> bool {
+        #[cfg(windows)]
+        {
+            if self.host_hwnds.len() != monitors.len() || monitors.is_empty() {
+                return false;
+            }
+            self.host_hwnds.values().all(|&h| unsafe {
+                let hwnd = HWND(h as *mut _);
+                windows::Win32::UI::WindowsAndMessaging::IsWindow(hwnd).as_bool()
+                    && windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd)
+                        .map(|p| !p.0.is_null())
+                        .unwrap_or(false)
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = monitors;
+            false
+        }
+    }
+
     pub fn ensure_hosts(&mut self, monitors: &[MonitorInfo]) -> Result<HashMap<usize, isize>, String> {
         #[cfg(windows)]
         {
-            if !self.host_hwnds.is_empty() && self.host_hwnds.len() == monitors.len() {
-                // Verify all existing host windows are still valid
-                let all_valid = self.host_hwnds.values().all(|&h| unsafe {
-                    windows::Win32::UI::WindowsAndMessaging::IsWindow(HWND(h as *mut _)).as_bool()
-                });
-                if all_valid {
-                    return Ok(self.host_hwnds.clone());
-                }
+            if self.hosts_healthy(monitors) {
+                return Ok(self.host_hwnds.clone());
             }
 
             self.destroy_hosts();

@@ -1,6 +1,6 @@
 [package]
 name = "calmwall"
-version = "1.2.4"
+version = "1.2.5"
 description = "Ultralight Rust GPU live wallpaper engine for Windows multi-monitor setups"
 authors = ["CalmWall"]
 edition = "2021"

@@ -223,6 +223,14 @@ impl MpvManager {
         }
     }
 
+    pub fn is_alive(&mut self, monitor_index: usize) -> bool {
+        if let Some(inst) = self.instances.get_mut(&monitor_index) {
+            inst.child.try_wait().ok().flatten().is_none()
+        } else {
+            false
+        }
+    }
+
     pub fn is_playing(&self, monitor_index: usize) -> bool {
         self.instances
             .get(&monitor_index)

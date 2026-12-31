@@ -230,6 +230,51 @@ impl EngineCore {
         Ok(picked_id)
     }
 
+    fn tick_health_and_heal(&mut self) {
+        if self.global_paused || self.config.monitor_wallpapers.is_empty() {
+            return;
+        }
+
+        let prev_count = self.monitors.len();
+        self.refresh_monitors();
+        if self.monitors.is_empty() {
+            return;
+        }
+
+        // If monitor topology changed or Explorer recreated Progman/WorkerW, rebuild hosts & restore
+        if self.monitors.len() != prev_count || !self.desktop.hosts_healthy(&self.monitors) {
+            self.mpv.stop_all();
+            self.shader.stop_all();
+            self.desktop.destroy_hosts();
+            self.restore_saved_wallpapers();
+            return;
+        }
+
+        // Check if any monitor's assigned wallpaper player died silently (e.g. after boot/sleep)
+        let library = self.store.load_library();
+        let assignments = self.config.monitor_wallpapers.clone();
+        let monitors_snapshot = self.monitors.clone();
+
+        for mon in monitors_snapshot {
+            let wid = if self.config.same_on_all_monitors {
+                assignments.get(&0).or_else(|| assignments.values().next())
+            } else {
+                assignments.get(&mon.index)
+            };
+            let Some(wid) = wid else { continue };
+
+            let is_video = library
+                .iter()
+                .find(|w| &w.id == wid)
+                .map(|w| w.media_type == "video")
+                .unwrap_or(false);
+
+            if is_video && !self.mpv.is_alive(mon.index) {
+                let _ = self.apply_wallpaper_internal(wid, Some(mon.index));
+            }
+        }
+    }
+
     fn tick_occlusion(&mut self) {
         if self.monitors.is_empty() {
             return;
@@ -644,13 +689,25 @@ pub fn run() {
                 }
             }
 
-            // Restore saved wallpaper(s) or launch default infinite Aurora GPU scene
-            if let Ok(mut eng) = engine_setup.lock() {
+            // Restore saved wallpaper(s) — when started on Windows boot (--minimized),
+            // wait 3s so Explorer (Progman/WorkerW), GPU drivers, and all monitors finish initializing.
+            if start_minimized {
+                let engine_boot = engine_setup.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    if let Ok(mut eng) = engine_boot.lock() {
+                        if !eng.quitting {
+                            eng.restore_saved_wallpapers();
+                        }
+                    }
+                });
+            } else if let Ok(mut eng) = engine_setup.lock() {
                 eng.restore_saved_wallpapers();
             }
 
             // Lightweight background watcher:
             // - Per-monitor occlusion check every 750ms (~0% CPU)
+            // - Self-healing health check every ~5s (restarts any dead mpv or recreated desktop host)
             // - Daily random rotation check every 60s
             let engine_bg = engine_setup.clone();
             tauri::async_runtime::spawn(async move {
@@ -665,6 +722,10 @@ pub fn run() {
                             break;
                         }
                         eng.tick_occlusion();
+
+                        if tick_count % 7 == 0 {
+                            eng.tick_health_and_heal();
+                        }
 
                         if tick_count % 80 == 0 && eng.config.daily_random {
                             let today = Local::now().format("%Y-%m-%d").to_string();

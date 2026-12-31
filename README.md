@@ -23,9 +23,9 @@ Descarga la última versión desde **[Releases](https://github.com/Markuz1995/ca
 
 | Archivo | Formato | Recomendado para |
 | :--- | :--- | :--- |
-| **CalmWall_1.2.4_x64_en-US.msi** | Instalador Windows (`.msi`) | **Recomendado** — menor probabilidad de avisos en el navegador |
-| **CalmWall_1.2.4_x64_portable.zip** | Portable (`.zip`) | Descomprimir y abrir `calmwall.exe` sin instalar |
-| **CalmWall_1.2.4_x64-setup.exe** | Instalador NSIS (`.exe`) | Instalación rápida con asistente e ícono personalizado |
+| **CalmWall_1.2.5_x64_en-US.msi** | Instalador Windows (`.msi`) | **Recomendado** — menor probabilidad de avisos en el navegador |
+| **CalmWall_1.2.5_x64_portable.zip** | Portable (`.zip`) | Descomprimir y abrir `calmwall.exe` sin instalar |
+| **CalmWall_1.2.5_x64-setup.exe** | Instalador NSIS (`.exe`) | Instalación rápida con asistente e ícono personalizado |
 | **checksums.sha256** | Hashes SHA-256 | Verificación de integridad de cada archivo |
 
 > **Nota sobre avisos de Windows Defender / SmartScreen:**
